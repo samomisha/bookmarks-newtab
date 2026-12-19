@@ -1,0 +1,2025 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta name="robots" content="noindex"><meta name="viewport" content="width=1200"><script>
+// ізольоване сховище: демо не чіпає нічого у браузері відвідувача
+{const P=new URLSearchParams(location.search||window.name),m={lang:"en",theme:P.get("t")||"light"};Object.defineProperty(window,"localStorage",{value:new Proxy(m,{get:(o,k)=>k==="getItem"?x=>o[x]??null:k==="setItem"?(x,v)=>{o[x]=v}:o[k]})})}
+// демо не повинне забирати фокус чи прокручувати сторінку, на якій стоїть
+HTMLElement.prototype.focus=function(){};Element.prototype.scrollIntoView=function(){};window.__simNav=()=>{};
+</script>
+<meta charset="utf-8">
+
+<title>Demo</title>
+<style>:root{
+  --bg:#ffffff;--bg2:#f7f7f5;--hover:rgba(55,53,47,.06);--active:rgba(35,131,226,.14);
+  --text:#37352f;--muted:rgba(55,53,47,.55);--border:rgba(55,53,47,.09);
+  --accent:#2383e2;--shadow:0 1px 2px rgba(15,15,15,.06);
+}
+:root[data-theme=dark]{
+  --bg:#191919;--bg2:#202020;--hover:rgba(255,255,255,.055);--active:rgba(35,131,226,.25);
+  --text:rgba(255,255,255,.88);--muted:rgba(255,255,255,.45);--border:rgba(255,255,255,.08);
+  --shadow:none;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);
+  font:14px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.top{position:sticky;top:0;z-index:5;display:flex;gap:12px;align-items:center;
+  padding:18px 40px;background:var(--bg);border-bottom:1px solid var(--border)}
+.search{flex:1;max-width:560px;display:flex;align-items:center;gap:8px;padding:6px 10px;
+  background:var(--bg2);border:1px solid var(--border);border-radius:6px;color:var(--muted)}
+.search:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px var(--active)}
+.search input{flex:1;border:0;outline:0;background:transparent;color:var(--text);font:inherit}
+.actions{margin-left:auto;display:flex;gap:6px}
+.btn{border:0;background:transparent;color:var(--muted);font:inherit;padding:5px 10px;border-radius:5px;cursor:pointer}
+.btn:hover{background:var(--hover);color:var(--text)}
+.btn.icon{width:32px;padding:5px 0;font-size:16px}
+.muted{color:var(--muted);font-size:12px}
+#board{display:flex;gap:16px;align-items:flex-start;padding:24px 40px 60px;overflow-x:auto;min-height:0}
+.col{flex:0 0 312px;border-radius:8px;padding:4px;transition:background .15s}
+.col.drop{background:var(--active)}
+.col-head{display:flex;align-items:center;gap:6px;padding:4px 8px 8px;color:var(--muted);
+  font-size:12px;font-weight:500;letter-spacing:.02em}
+.col-title{flex:1;outline:0;border-radius:4px;padding:1px 4px;margin-left:-4px;cursor:text;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.col-title[contenteditable=true]{background:var(--bg2);color:var(--text);box-shadow:0 0 0 2px var(--active)}
+.col-count{opacity:.7}
+.link{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:5px;
+  color:var(--text);text-decoration:none;cursor:pointer;user-select:none}
+.link:hover{background:var(--hover)}
+.link.sel{background:var(--active)}
+.link.dragging{opacity:.4}
+.link img{width:18px;height:18px;flex:0 0 18px;border-radius:3px}
+.link .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+.link .h{color:var(--muted);font-size:11px;white-space:nowrap;max-width:90px;overflow:hidden;text-overflow:ellipsis}
+mark{background:rgba(255,212,0,.35);color:inherit;border-radius:2px}
+.empty{text-align:center;color:var(--muted);padding:80px 20px}
+.col-empty{color:var(--muted);font-size:12px;padding:6px 8px}
+::-webkit-scrollbar{height:10px;width:10px}::-webkit-scrollbar-thumb{background:var(--border);border-radius:10px}
+
+
+.link .tools{display:none;gap:2px}
+.link:hover .tools{display:flex}.link:hover .h{display:none}
+.tool{border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px;width:22px;height:22px;font-size:12px;padding:0}
+.tool:hover{background:var(--hover);color:var(--text)}.tool.del:hover{color:#eb5757}
+.col-btn{border:0;background:none;color:var(--muted);cursor:pointer;border-radius:4px;padding:0 5px}
+.col-btn:hover{background:var(--hover);color:var(--text)}
+.col-del{opacity:0}.col:hover .col-del{opacity:1}.col-del:hover{color:#eb5757}
+.col.archive:not(.collapsed){opacity:.85}
+.col.collapsed{flex:0 0 44px;padding:0}
+.arch-pill{width:44px;min-height:180px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 0;
+  border:1px dashed var(--border);border-radius:8px;background:transparent;color:var(--muted);font:inherit;font-size:12px;cursor:pointer}
+.arch-pill:hover{background:var(--hover);color:var(--text)}
+.arch-pill .v{writing-mode:vertical-rl;transform:rotate(180deg);font-weight:500;letter-spacing:.04em}
+.col.collapsed.drop .arch-pill{border-color:var(--accent);background:var(--active)}
+.overlay{position:fixed;inset:0;background:rgba(15,15,15,.35);display:flex;align-items:center;justify-content:center;z-index:30}
+.overlay[hidden]{display:none}
+.dlg{background:var(--bg);color:var(--text);border-radius:10px;padding:18px 20px;min-width:320px;box-shadow:0 10px 40px rgba(0,0,0,.25);border:1px solid var(--border)}
+.dlg .row{display:flex;justify-content:flex-end;gap:6px;margin-top:16px}
+.dlg .ok{color:#eb5757}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;
+  background:var(--text);color:var(--bg);padding:8px 8px 8px 14px;border-radius:6px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.2);z-index:20}
+.toast .btn{color:var(--bg);font-weight:500}.toast .btn:hover{background:rgba(128,128,128,.25);color:var(--bg)}
+.toast[hidden],.empty[hidden]{display:none}
+
+.dock{position:fixed;left:0;right:0;bottom:0;display:flex;gap:16px;justify-content:center;padding:20px 40px 28px;
+  background:linear-gradient(to top,var(--bg) 60%,transparent);transform:translateY(110%);transition:transform .18s ease;z-index:25;pointer-events:none}
+.dock.show{transform:none;pointer-events:auto}
+.zone{flex:0 1 320px;height:84px;display:flex;align-items:center;justify-content:center;gap:10px;
+  border:1.5px dashed var(--border);border-radius:10px;background:var(--bg2);color:var(--muted);font-weight:500;transition:all .12s}
+.zone .ico{font-size:20px}
+.zone.over{border-color:var(--accent);background:var(--active);color:var(--text);transform:scale(1.03)}
+.zone.danger.over{border-color:#eb5757;background:rgba(235,87,87,.14);color:#eb5757}
+
+/* stable sizes */
+.col{width:312px;min-width:312px;max-width:312px}
+.col.collapsed{width:44px;min-width:44px;max-width:44px}
+.link{height:32px;min-width:0}
+.link .t{min-width:0}
+.col-head{min-width:0;cursor:grab;border-radius:5px}
+.col-head:active{cursor:grabbing}
+.col-head .col-title{cursor:inherit}
+.col-dragging{opacity:.35}
+#board{position:relative}
+/* drop indicators */
+.drop-line{height:2px;margin:-1px 8px;background:var(--accent);border-radius:2px;position:relative;pointer-events:none}
+.drop-line::before{content:'';position:absolute;left:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.col-line{flex:0 0 3px;align-self:stretch;margin:0 -9px;background:var(--accent);border-radius:3px;pointer-events:none;min-height:120px}
+/* editing */
+.link.editing{background:var(--bg2);box-shadow:0 0 0 2px var(--active)}
+.link.editing .t{outline:0;cursor:text;text-overflow:clip}
+/* context menu */
+.menu{position:fixed;z-index:40;min-width:220px;padding:4px;background:var(--bg);border:1px solid var(--border);
+  border-radius:8px;box-shadow:0 8px 28px rgba(0,0,0,.18)}
+.menu[hidden]{display:none}
+.menu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--text);font:inherit;font-size:13px;padding:6px 10px;border-radius:5px;cursor:pointer}
+.menu button:hover{background:var(--hover)}
+.menu .danger{color:#eb5757}
+.menu .sep{height:1px;background:var(--border);margin:4px 2px}
+
+/* ---------- favorites ---------- */
+.favs{display:flex;flex-wrap:wrap;gap:6px;padding:20px 40px 4px;min-height:40px;border-radius:10px;transition:background .15s}
+.favs[hidden]{display:none}
+.favs.target{margin:12px 32px 0;padding:12px 8px;outline:1.5px dashed var(--border);outline-offset:-2px}
+.favs.drop{background:var(--active);outline-color:var(--accent)}
+.favs-hint{color:var(--muted);font-size:13px;padding:10px 4px;align-self:center}
+.fav{width:96px;display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px 10px;border-radius:10px;
+  color:var(--text);text-decoration:none;user-select:none}
+.fav:hover{background:var(--hover)}
+.fav.dragging{opacity:.35}
+.fav-ico{width:52px;height:52px;border-radius:14px;background:var(--bg2);border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;box-shadow:var(--shadow)}
+.fav-ico img{width:32px;height:32px;border-radius:6px}
+.fav-t{width:100%;text-align:center;font-size:12px;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fav-line{width:3px;align-self:stretch;margin:0 -4px;background:var(--accent);border-radius:3px;pointer-events:none}
+.link .star{color:#dfab01;font-size:12px;margin-left:-4px}
+.link:hover .star{display:none}
+/* ---------- unsorted ---------- */
+.col.unsorted{background:var(--bg2);box-shadow:inset 0 0 0 1px var(--border)}
+.col.unsorted .col-head{color:var(--text);cursor:default}
+.col.unsorted .dot{width:7px;height:7px;border-radius:50%;background:#eb5757;flex:0 0 7px}
+.ok-all{font-size:11px;white-space:nowrap}
+
+.zone.fav-zone.over{border-color:#dfab01;background:rgba(223,171,1,.14);color:#b8860b}
+:root[data-theme=dark] .zone.fav-zone.over{color:#f2c94c}
+
+.link .t{white-space:nowrap}
+
+.help-tile .fav-ico{color:var(--accent)}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.foot{padding:16px 40px 20px;color:var(--muted);font-size:12px;text-align:center}
+.foot a{color:var(--muted)}.foot a:hover{color:var(--text)}
+
+.btn.site{font-size:12px}
+
+/* світла плашка під темні фавіконки в темній темі */
+:root[data-theme=dark] img.dark-icon{background:#ebebea;border-radius:5px;padding:2px;box-sizing:border-box}
+:root[data-theme=dark] .fav-ico img.dark-icon{width:36px;height:36px;padding:4px;border-radius:9px}
+
+/* ---------- quote of the day ---------- */
+.quote{position:relative;padding:32px 40px 4px;max-width:900px}
+.quote[hidden]{display:none}
+.quote blockquote{margin:0;font-size:22px;line-height:1.4;font-weight:600;letter-spacing:-.01em;color:var(--text)}
+.quote blockquote::before{content:'“';color:var(--muted);margin-right:2px}
+.quote blockquote::after{content:'”';color:var(--muted);margin-left:1px}
+.q-author{margin-top:6px;color:var(--muted);font-size:14px}
+.q-lib,.q-empty{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;border-radius:5px;padding:3px 8px}
+.q-tools-top{position:absolute;right:0;top:32px;display:flex;gap:2px;opacity:0;transition:opacity .15s}
+.quote:hover .q-tools-top{opacity:1}
+.q-btn{border:0;background:none;color:var(--muted);font:inherit;font-size:12px;cursor:pointer;border-radius:5px;padding:3px 8px}
+.q-btn:hover{background:var(--hover);color:var(--text)}
+.q-next{font-size:14px;padding:1px 8px}
+.q-lib:hover,.q-empty:hover{background:var(--hover);color:var(--text)}
+.q-empty{margin-left:-8px}
+/* library dialog */
+.qlib{width:min(620px,92vw);padding:16px 18px 10px}
+.q-head{display:flex;align-items:center;gap:8px;margin-bottom:12px}
+.q-head b{font-size:15px}.q-head .q-close,.q-head .s-close{margin-left:auto}
+#qtext{width:100%;resize:vertical;min-height:56px;font:inherit;font-size:14px;color:var(--text);background:var(--bg2);
+  border:1px solid var(--border);border-radius:6px;padding:8px 10px;outline:0}
+#qtext:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--active)}
+.q-row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0 10px}
+.btn.primary{background:var(--accent);color:#fff}.btn.primary:hover{background:#1a6fc4;color:#fff}
+#qlist{max-height:52vh;overflow-y:auto;border-top:1px solid var(--border);margin:0 -18px;padding:6px 10px}
+.q-item{display:flex;gap:8px;align-items:flex-start;padding:8px;border-radius:6px;cursor:pointer}
+.q-item:hover{background:var(--hover)}
+.q-item.editing{background:var(--active)}
+.q-body{flex:1;min-width:0}
+.q-t{font-size:14px;line-height:1.45}
+.q-a{font-size:12px;color:var(--muted);margin-top:2px;display:flex;gap:8px;align-items:center}
+.q-today{font-size:11px;color:var(--accent);background:var(--active);border-radius:4px;padding:0 6px}
+.q-tools{display:flex;gap:2px;opacity:0}.q-item:hover .q-tools{opacity:1}
+.q-none{padding:14px 8px}
+.favs{padding-top:16px}
+.toast{z-index:50}
+/* місце під кнопки цитати, щоб текст не налазив */
+.quote blockquote,.quote .q-author{padding-right:110px}
+
+/* credit in header */
+.credit{font-size:12px;color:var(--muted);padding:0 8px;white-space:nowrap}
+.credit a{color:var(--muted);text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:3px}
+.credit a:hover{color:var(--text);text-decoration-color:currentColor}
+.actions{align-items:center}
+/* update banner — Notion callout */
+.update{display:flex;align-items:center;gap:10px;margin:20px 40px 0;padding:10px 10px 10px 14px;border-radius:8px;
+  background:rgba(35,131,226,.08);border:1px solid rgba(35,131,226,.22);font-size:14px}
+.update[hidden]{display:none}
+.update .u-ico{font-size:18px}
+.update .u-text{flex:1;min-width:0}
+.update .muted{font-size:13px;margin-left:6px}
+.update a.btn{color:var(--text);white-space:nowrap}
+.update a.btn.primary{color:#fff}
+/* шапка: відступ після підпису, «Нова група» — кнопка-плашка */
+.credit{margin-right:20px}
+#addGroup{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:5px 12px;font-weight:500}
+#addGroup:hover{background:var(--hover);border-color:var(--muted)}
+/* ---------- settings ---------- */
+.sdlg{width:min(520px,92vw);padding:16px 18px 14px}
+.s-row{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:10px 0}
+.s-label{font-weight:500;font-size:14px}
+.s-note{font-size:12px;margin-top:2px}
+.s-sep{height:1px;background:var(--border);margin:6px 0}
+.seg{display:flex;background:var(--bg2);border:1px solid var(--border);border-radius:7px;padding:2px;gap:2px}
+.seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:13px;padding:4px 10px;border-radius:5px;cursor:pointer;white-space:nowrap}
+.seg button:hover{color:var(--text)}
+.seg button.on{background:var(--bg);color:var(--text);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.switch{position:relative;width:36px;height:20px;flex:0 0 36px;cursor:pointer}
+.switch input{opacity:0;width:0;height:0}
+.switch span{position:absolute;inset:0;background:var(--border);border-radius:20px;transition:background .15s}
+.switch span::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .15s}
+.switch input:checked + span{background:var(--accent)}
+.switch input:checked + span::after{transform:translateX(16px)}
+.s-modes{display:flex;flex-direction:column;gap:8px;padding:2px 0 8px;transition:opacity .15s}
+.s-modes.off{opacity:.4;pointer-events:none}
+.s-mode{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--border);border-radius:8px;cursor:pointer}
+.s-mode:hover{background:var(--hover)}
+.s-mode:has(input:checked){border-color:var(--accent);background:var(--active)}
+.s-mode input{margin-top:3px;accent-color:var(--accent)}
+.s-mode > span{display:flex;flex-direction:column;gap:2px;font-size:14px}
+.s-mode .muted{font-size:12px}
+.s-lib{align-self:flex-start;margin:6px 0 0 -10px;font-size:12px;color:var(--accent)}
+.s-site{color:inherit}.s-site:hover{color:var(--text)}
+.s-foot{text-align:center;font-size:12px;padding-top:10px;border-top:1px solid var(--border);margin-top:4px}
+
+.btn.gear{width:34px;height:32px;display:inline-flex;align-items:center;justify-content:center;padding:0}
+.s-help{display:flex;align-items:center;gap:12px;padding:10px 12px;margin:4px 0 10px;border:1px solid var(--border);border-radius:8px;color:var(--text);text-decoration:none}
+.s-help:hover{background:var(--hover)}
+.s-help > span:nth-child(2){flex:1;display:flex;flex-direction:column;gap:2px;font-size:14px}
+.s-help .muted{font-size:12px}
+.s-arrow{color:var(--muted)}
+
+/* ---------- оптична вісь: лівий край іконки пошуку = 51px ----------
+   .top 40 + рамка 1 + падінг 10 → іконка лупи на x=51.
+   На цю лінію стають: перша літера цитати, ім'я автора, іконка «Інструкції»
+   в улюблених і фавіконки у стовпчиках; лапки й тире звисають ліворуч. */
+.quote{padding-left:51px}
+.quote blockquote::before{content:'“';display:inline-block;width:.6em;margin-left:-.6em;margin-right:0;text-align:right}
+.q-dash{display:inline-block;width:1.35em;padding-right:.35em;margin-left:-1.35em;text-align:right}
+.favs{padding-left:29px}                 /* 29 + (96-52)/2 = 51 */
+.favs.target{margin-left:21px;padding-left:8px}
+#board{padding-left:39px}                /* 39 + col 4 + link 8 = 51 */
+
+select.sel{appearance:none;-webkit-appearance:none;font:inherit;font-size:13px;color:var(--text);background:var(--bg2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23999' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;border:1px solid var(--border);border-radius:6px;padding:5px 30px 5px 10px;cursor:pointer;min-width:150px}
+select.sel:focus{outline:2px solid var(--accent);outline-offset:1px}
+.sdlg .seg[data-set="theme"],.sdlg select.sel{width:320px;box-sizing:border-box;height:34px}
+.sdlg .seg[data-set="theme"] button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px}
+.hi{display:block;flex:none}
+
+
+/* ---------- сітка: полоси, вертикалі, хвіст (див. claude/layout-glossary.md) ----------
+   --pad, --gap, --vw (ширина вертикалі), --cols (N вертикалей + хвіст) рахує newtab.js.
+   П1 шапка, П2 цитата, П3 улюблені — нерухомі; П4 дошка скролиться окремо. */
+:root{--pad:40px;--gap:24px;--vw:240px;--cols:repeat(4,240px) 96px;--fitH:auto;--qcol:1 / span 3}
+html,body{height:100%}
+body{display:flex;flex-direction:column;overflow-x:hidden;overflow-y:auto}
+.top{display:grid;grid-template-columns:var(--cols);column-gap:var(--gap);padding:18px var(--pad);flex:none}
+.top .search{max-width:none;grid-column:var(--c-search,1 / span 2)}
+.top .credit{grid-column:var(--c-credit,3);justify-self:start;margin:0;padding:0;overflow:hidden;text-overflow:ellipsis}
+.top .actions{grid-column:var(--c-actions,4 / span 2);margin-left:0;justify-content:flex-end}
+.top .g-hide{display:none}
+.update{margin:20px var(--pad) 0;flex:none}
+.quote{display:grid;grid-template-columns:var(--cols);column-gap:var(--gap);max-width:none;padding:32px var(--pad) 4px;flex:none}
+.quote[hidden]{display:none}
+.q-main{grid-column:var(--qcol);position:relative;padding-left:12px}
+.favs{padding:16px var(--pad) 4px calc(var(--pad) - 4px);flex:none}
+.favs.target{margin-left:calc(var(--pad) - 12px);padding-left:8px}
+/* щільніші улюблені: проміжок між іконками на ~25% менший (плитка 84 замість 96) */
+.fav{width:84px}
+
+#board{flex:1 1 auto;min-height:260px;overflow:auto;gap:var(--gap);padding:24px var(--pad) 60px;
+  scroll-snap-type:x mandatory;scroll-padding-left:var(--pad)}
+#board::after{content:'';flex:0 0 1px}
+.col{flex:0 0 var(--vw);width:var(--vw);min-width:var(--vw);max-width:var(--vw);scroll-snap-align:start}
+.col.collapsed{flex:0 0 44px;width:44px;min-width:44px;max-width:44px}
+.col.two{--n:2;flex-basis:calc(var(--n) * var(--vw) + (var(--n) - 1) * var(--gap));width:calc(var(--n) * var(--vw) + (var(--n) - 1) * var(--gap));min-width:calc(var(--n) * var(--vw) + (var(--n) - 1) * var(--gap));max-width:calc(var(--n) * var(--vw) + (var(--n) - 1) * var(--gap))}
+.col.two .links{column-count:var(--n);column-gap:calc(var(--gap) + 8px);column-fill:auto}
+.col.two .links .link{break-inside:avoid}
+.top .actions{white-space:nowrap}
+.g-narrow #addGroup{width:34px;height:32px;padding:0;justify-content:center}
+.g-narrow #addGroup .ag-t{display:none}
+.top > *{grid-row:1}
+.top .actions{justify-self:end}
+/* дві вертикалі й менше: цитата ховається, улюблені на ~30% менші (разом із проміжками) */
+.g-compact .quote{display:none}
+.g-compact .favs{gap:4px;padding-left:var(--pad)}
+.g-compact .fav{width:60px;gap:6px;padding:8px 4px 6px;border-radius:8px}
+.g-compact .fav-ico{width:36px;height:36px;border-radius:10px}
+.g-compact .fav-ico img{width:22px;height:22px;border-radius:4px}
+.g-compact .fav-t{font-size:11px}
+/* лічильник посилань — завжди на правому краї колонки, над зірочками улюблених; кнопки голови йдуть перед ним */
+.col-head .col-count{order:3;margin-left:2px}
+
+/* ---------- модуль 2.3: відгук / опитування ---------- */
+.q-main[hidden],.fb[hidden],.no-fb-slot .fb{display:none}
+.fb{grid-column:var(--rcol,4 / span 2);grid-row:1;align-self:start;justify-self:end;width:max-content;max-width:calc(100% - 40px);position:relative;display:flex;flex-direction:column;gap:2px;
+  margin-right:40px;padding:8px 10px 8px 12px;border:1px solid var(--border);border-radius:8px;background:transparent;font-size:13px;line-height:1.4}
+.fb-row{display:flex;align-items:center;gap:10px}
+.fb-row2{display:flex;align-items:baseline;gap:6px;white-space:nowrap}
+.fb-dot{color:var(--muted)}
+.fb .fb-row2 .fb-go{font-size:13px}
+.fb .fb-go{color:var(--text);font-weight:500;text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fb .fb-go:hover{text-decoration:underline;text-underline-offset:3px}
+.fb-sub{color:var(--muted);font-size:12px}
+.fb-alt,.fb-off{border:0;background:none;padding:0;font:inherit;font-size:12px;color:var(--muted);cursor:pointer;text-decoration:none;align-self:flex-start}
+.fb-alt:hover,.fb-off:hover{color:var(--text);text-decoration:underline}
+.fb-x{margin-left:auto;flex:none;width:20px;height:20px;margin-right:-4px;border:0;background:none;border-radius:5px;color:var(--muted);cursor:pointer;font-size:11px;opacity:.6}
+.fb:hover .fb-x{opacity:1}.fb-x:hover{background:var(--hover);color:var(--text)}
+.fb-ico{color:var(--accent);display:flex}
+.fb-stars{display:flex;gap:1px;font-size:15px;line-height:1;flex:none}
+.fb-stars i{font-style:normal;color:var(--border);animation:fbStar .5s ease-out forwards}
+.fb-stars i:nth-child(1){animation-delay:.15s}.fb-stars i:nth-child(2){animation-delay:.3s}.fb-stars i:nth-child(3){animation-delay:.45s}
+.fb-stars i:nth-child(4){animation-delay:.6s}.fb-stars i:nth-child(5){animation-delay:.75s}
+@keyframes fbStar{0%{color:var(--border);transform:scale(.7)}60%{color:#dfab01;transform:scale(1.25)}100%{color:#dfab01;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.fb-stars i{animation:none;color:#dfab01}}
+.fb:hover .fb-stars i{animation:fbStar .5s ease-out forwards}
+.s-fb-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.s-fb-btns .btn{background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:13px;white-space:nowrap}
+.q-main{grid-row:1}
+.sdlg{max-height:calc(100vh - 32px);overflow-y:auto}
+/* другий рядок модуля 2.3: усі частини на одній базовій лінії */
+.fb .fb-row2 > *{align-self:baseline;line-height:1.4}
+.fb .fb-row2 .fb-off{display:inline;vertical-align:baseline}
+/* кнопки цитати (↻, «Здивуй мене») — по верхньому краю полоси, на одній осі з рядком зірочок */
+.q-main .q-tools-top{top:5px;align-items:center}
+/* підказка гарячих клавіш під шапкою — лише під час пошуку */
+.qhint{display:flex;flex-wrap:wrap;gap:4px 18px;padding:14px var(--pad) 0 calc(var(--pad) + 12px);color:var(--muted);font-size:12px;flex:none}
+.qhint[hidden]{display:none}
+.qhint kbd{display:inline-block;min-width:18px;padding:0 4px;margin-right:2px;border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;
+  font:500 11px/16px ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;text-align:center;color:var(--muted);background:var(--bg)}
+
+/* тост видалення групи: кругова діаграма зворотного відліку */
+.toast .t-ring{position:relative;display:inline-grid;place-items:center;width:28px;height:28px;margin:-4px -2px -4px 8px;vertical-align:middle}
+.toast .t-ring svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+.toast .t-ring circle{fill:none;stroke:currentColor;stroke-width:1.75;opacity:.2}
+.toast .t-ring .t-arc{opacity:1;stroke-dasharray:100;stroke-dashoffset:0;animation:t-drain var(--ms) linear forwards}
+.toast .t-sec{font-size:11.5px;font-weight:600;line-height:1;font-variant-numeric:tabular-nums}
+.toast .t-arch{margin-right:3px}
+@keyframes t-drain{to{stroke-dashoffset:100}}
+
+.dlg .ok.neutral{color:var(--text)}
+
+/* діалог підтвердження: заголовок, нормальний текст, кнопки на всю ширину у стилі «+ Нова група» */
+.dlg{width:400px;max-width:calc(100vw - 32px);padding:22px 22px 18px}
+.dlg .d-title{font-size:17px;font-weight:600;line-height:1.35;margin-bottom:6px}
+.dlg .d-note{font-size:14px;line-height:1.45;color:var(--text)}
+.dlg .row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:20px}
+.dlg .row .btn{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:8px 12px;font-weight:500;border-radius:6px;text-align:center}
+.dlg .row .btn:hover{background:var(--hover);border-color:var(--muted)}
+.dlg .row .ok:not(.neutral){color:#eb5757}
+
+/* фон під діалогом — блюр 5 px; головна дія — інверсія (темна кнопка у світлій темі й навпаки) */
+/* стандарт для всіх попапів: фон розмитий на 8 px і трохи висвітлений кольором фону */
+.overlay,.menu-scrim{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);background:color-mix(in srgb,var(--bg) 35%,transparent)}
+.menu-scrim{position:fixed;inset:0;z-index:39;pointer-events:none}
+.menu-scrim[hidden]{display:none}
+.dlg .row .ok.neutral{background:var(--text);border-color:var(--text);color:var(--bg)}
+.dlg .row .ok.neutral:hover{background:var(--text);border-color:var(--text);color:var(--bg);opacity:.85}
+
+
+/* ===== анімація: 3.6 с, по колу ===== */
+.dlg .anim{display:block;width:100%;height:auto;margin-bottom:14px;background:var(--bg2);border-radius:6px;color:var(--text)}
+.dlg .anim *{transform-box:fill-box}
+.a-col-card{fill:var(--bg);stroke:var(--border)}
+.a-line{fill:var(--muted);opacity:.55}
+.a-hdr{fill:var(--muted)}
+.a-box{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+/* стовпчик: тримається, поки летять іконки, потім стискається і зникає */
+.a-col{animation:a-col 3.6s infinite cubic-bezier(.4,0,.2,1);transform-origin:50% 50%}
+@keyframes a-col{0%,55%{opacity:1;transform:scale(1)}68%,92%{opacity:0;transform:scale(.85)}100%{opacity:1;transform:scale(1)}}
+.a-lines{animation:a-lines 3.6s infinite}
+@keyframes a-lines{0%,8%{opacity:1}40%,92%{opacity:0}100%{opacity:1}}
+/* іконки летять дугою в архів по черзі */
+.a-fly{animation:a-flyX 3.6s infinite cubic-bezier(.45,0,.55,1)}
+.a-fly rect,.a-fly text{animation:a-flyY 3.6s infinite cubic-bezier(.3,0,.7,1)}
+.a-fly:nth-of-type(2),.a-fly:nth-of-type(2) rect,.a-fly:nth-of-type(2) text{animation-delay:.12s}
+.a-fly:nth-of-type(3),.a-fly:nth-of-type(3) rect,.a-fly:nth-of-type(3) text{animation-delay:.24s}
+.a-fly:nth-of-type(4),.a-fly:nth-of-type(4) rect,.a-fly:nth-of-type(4) text{animation-delay:.36s}
+@keyframes a-flyX{0%,8%{transform:translateX(0);opacity:1}40%{transform:translateX(var(--dx));opacity:1}44%,92%{transform:translateX(var(--dx));opacity:0}100%{transform:translateX(0);opacity:0}}
+@keyframes a-flyY{0%,8%{transform:translateY(0) scale(1)}24%{transform:translateY(-22px) scale(.9)}40%{transform:translateY(var(--dy)) scale(.45)}100%{transform:translateY(var(--dy)) scale(.45)}}
+.a-fly{--dx:222px}
+.a-fly:nth-of-type(1){--dy:-4px}.a-fly:nth-of-type(2){--dy:-20px}.a-fly:nth-of-type(3){--dy:-36px}.a-fly:nth-of-type(4){--dy:-52px}
+/* у кінці циклу іконки знову з'являються на місці */
+.a-icons{animation:a-back 3.6s infinite}
+@keyframes a-back{0%,93%{opacity:1}}
+/* архів «ковтає»: кришка підскакує, коробка пружинить */
+.a-arch{animation:a-bump 3.6s infinite;transform-origin:50% 100%}
+.a-icons{isolation:isolate}
+@keyframes a-bump{0%,30%{transform:scale(1)}36%{transform:scale(1.12,.92)}42%{transform:scale(.96,1.05)}48%,100%{transform:scale(1)}}
+.a-drawer{animation:a-drawer 3.6s infinite cubic-bezier(.4,0,.2,1)}
+.a-drawer-f{fill:var(--bg2)}
+@keyframes a-drawer{0%,12%{transform:translateX(0)}22%,40%{transform:translateX(-12px)}50%,100%{transform:translateX(0)}}
+@media (prefers-reduced-motion:reduce){.dlg .anim *{animation:none!important}}
+
+/* видалення групи: колонка складається; «Повернути» — розкладається назад */
+#board .col.col-out{animation:col-out .7s cubic-bezier(.25,1,.5,1) forwards;overflow:hidden;pointer-events:none;padding-left:0;padding-right:0}
+#board .col.col-in{animation:col-in .7s cubic-bezier(.25,1,.5,1) both;overflow:hidden}
+@keyframes col-out{0%{width:var(--vw);min-width:var(--vw);max-width:var(--vw);flex-basis:var(--vw);opacity:1;transform:none}
+  45%{opacity:0;transform:translateY(6px) scale(.96)}
+  100%{width:0;min-width:0;max-width:0;flex-basis:0;margin-right:calc(-1 * var(--gap));opacity:0;transform:translateY(6px) scale(.96)}}
+@keyframes col-in{0%{width:0;min-width:0;max-width:0;flex-basis:0;margin-right:calc(-1 * var(--gap));opacity:0;transform:translateY(6px) scale(.96)}
+  55%{width:var(--vw);min-width:var(--vw);max-width:var(--vw);flex-basis:var(--vw);margin-right:0;opacity:0;transform:translateY(6px) scale(.96)}
+  100%{width:var(--vw);min-width:var(--vw);max-width:var(--vw);flex-basis:var(--vw);opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#board .col.col-out,#board .col.col-in{animation-duration:.01s}}
+
+/* навігація стрілками по видачі пошуку: виділена закладка плавно зсувається вправо.
+   (раніше зсув був випадковим — правило випадного списку .sel чіпляло й .link.sel; тепер списки — select.sel) */
+.kbnav .link{transition:padding-left .2s cubic-bezier(.25,1,.5,1),background-color .15s}   /* лише при навігації стрілками */
+.link.sel{padding-left:12px}
+@media (prefers-reduced-motion:reduce){.link{transition:none}}
+
+/* пошук: (кількість) сірим після запиту; ✕ на місці лічильника */
+.search{position:relative}
+.q-count{position:absolute;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;white-space:nowrap}
+.q-count[hidden]{display:none}
+.q-clear{flex:none;display:inline-grid;place-items:center;width:22px;height:22px;margin:-4px -4px -4px 0;border:0;border-radius:5px;background:transparent;color:var(--muted);cursor:pointer}
+.q-clear:hover{background:var(--hover);color:var(--text)}
+.q-clear[hidden]{display:none}
+
+/* «Нова група» з іконкою Lucide circle-plus (+ у кружечку) */
+#addGroup{display:inline-flex;align-items:center;gap:7px}
+#addGroup .ag-ico{flex:none}
+
+/* скрол: дошка більше не скролиться сама по вертикалі — сторінка скролиться цілком (цитата, улюблені, дошка).
+   Шапка П1 і улюблені П3 липнуть угорі; улюблені, коли прилипли, — напівпрозорий фон + блюр */
+#board{flex:0 0 auto;min-height:0;overflow-y:hidden}
+.top{position:sticky;top:0;z-index:20;background:var(--bg)}
+#favs{position:sticky;top:var(--top-h,64px);z-index:15}
+/* «притискання»: --k від 0 до 1 стискає відступи навколо плиток; іконки й підписи свого розміру не міняють */
+#favs{--k:0}
+#favs .fav{padding:calc(12px - 8px * var(--k)) 6px calc(10px - 8px * var(--k));gap:calc(8px - 4px * var(--k))}
+#favs .favs-hint{opacity:calc(1 - var(--k) * 1.6)}
+#favs{padding-top:calc(16px - 12px * var(--k));margin-bottom:calc(32px * var(--k))}   /* стискання компенсуємо відступом: висота сторінки не змінюється, тож скрол не «смикає» внизу сторінки */
+/* фон, коли прилипли: блюр, що згасає донизу, + легкий градієнт кольору фону (без лінії) */
+#favs.stuck{border-radius:0;background:none}
+#favs.stuck::before{content:'';position:absolute;inset:0 0 -64px 0;z-index:-1;pointer-events:none;opacity:var(--bk,1);
+  background:linear-gradient(to bottom,var(--bg) 0,var(--bg) calc(var(--fav-mid,30px)),color-mix(in srgb,var(--bg) 70%,transparent) 45%,color-mix(in srgb,var(--bg) 40%,transparent) 65%,color-mix(in srgb,var(--bg) 15%,transparent) 85%,transparent 100%);   /* суцільний білий до середини іконок */
+  -webkit-backdrop-filter:blur(3.5px);backdrop-filter:blur(3.5px);
+  -webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 55%,rgba(0,0,0,.6) 75%,rgba(0,0,0,.2) 90%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 55%,rgba(0,0,0,.6) 75%,rgba(0,0,0,.2) 90%,transparent 100%)}
+
+/* хрестик видалення групи: активне поле 24×24; від'ємні відступи, щоб шапка колонки не стала вищою */
+.col-btn.col-del{width:24px;height:24px;padding:0;margin:-3px -2px;display:inline-grid;place-items:center;border-radius:6px;flex:none}
+
+/* ===== кнопки: два типи, одна логіка наведення =====
+   --btn-hover — спільний відтінок фону при наведенні (трохи темніший за фон у світлій темі, світліший у темній).
+   1) вторинна (з рамкою): «Нова група», «Скасувати» в попапах — при наведенні фон темнішає, рамка помітніша, текст не змінюється.
+   2) прозора (з іконкою): шестерня, кнопки в шапках колонок — при наведенні з'являється така сама підкладка, іконка темнішає до кольору тексту. */
+:root{--btn-hover:color-mix(in srgb,var(--text) 7%,var(--bg));--btn-border-hover:color-mix(in srgb,var(--text) 24%,transparent)}
+#addGroup,.dlg .row .btn:not(.ok.neutral){background:var(--bg2);border:1px solid var(--border);color:var(--text)}
+#addGroup{box-sizing:border-box;height:32px}
+#addGroup:hover,.dlg .row .btn:not(.ok.neutral):hover{background:var(--btn-hover);border-color:var(--btn-border-hover);color:var(--text)}
+.btn:hover,.col-btn:hover{background:var(--btn-hover);color:var(--text)}
+.btn.gear{width:32px;height:32px}
+.col-btn.col-del:hover{color:#eb5757}   /* видалення лишається червоним */
+
+/* ===== налаштування з вкладками зліва ===== */
+.sdlg.s-tabs-dlg{display:grid;grid-template-columns:190px 1fr;width:min(720px,94vw);height:min(520px,calc(100vh - 32px));padding:0;overflow:hidden}
+.s-nav{display:flex;flex-direction:column;gap:2px;padding:18px 10px 14px;background:var(--bg2);border-right:1px solid var(--border)}
+.s-nav-title{font-size:15px;padding:0 10px 12px}
+.s-tab{display:flex;align-items:center;gap:10px;width:100%;border:0;background:none;color:var(--muted);font:inherit;font-size:14px;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer}
+.s-tab:hover{background:var(--btn-hover);color:var(--text)}
+.s-tab.on{background:var(--btn-hover);color:var(--text);font-weight:500}
+.s-tab-ico{display:inline-grid;place-items:center;flex:none}
+.s-main{position:relative;overflow-y:auto;padding:18px 22px 16px}
+.s-main .s-close{position:absolute;top:12px;right:12px}
+.s-h{font-size:17px;font-weight:600;margin:0 0 8px;padding-right:40px}
+.s-pane[hidden]{display:none}
+.s-tabs-dlg .sdlg .seg[data-set="theme"],.s-tabs-dlg select.sel,.s-tabs-dlg .seg[data-set="theme"]{width:300px}
+@media (max-width:640px){.sdlg.s-tabs-dlg{grid-template-columns:1fr;height:auto}.s-nav{flex-direction:row;flex-wrap:wrap;border-right:0;border-bottom:1px solid var(--border)}.s-nav-title,.s-nav-foot{display:none}.s-tab{width:auto}}
+
+/* --- налаштування v2: Загальне (з «Про продукт» і відгуком) · Дошка (з цитатою й бібліотекою) · Інструкція --- */
+.s-h4{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+.s-about{display:flex;flex-direction:column;gap:2px;padding:10px 0 4px;font-size:13px}
+.s-about .s-ver{font-weight:600}
+.s-about .s-site{color:var(--accent);align-self:flex-start}
+.s-row-ico{justify-content:flex-start}
+.s-row-ico .s-row-txt{flex:1;min-width:0}
+/* анімована іконка «довгі групи у два стовпчики»: нижні рядки перетікають у другу колонку */
+.s-anim-wrap{flex:none;display:inline-grid;place-items:center;width:52px;height:40px;border-radius:8px;background:var(--bg2);border:1px solid var(--border)}
+.s-anim-wrap svg{overflow:hidden}
+.s-anim-wrap .aw-col,.s-anim-wrap .aw-col2{fill:var(--bg);stroke:var(--border)}
+.s-anim-wrap .aw-col2{animation:aw-col2 3.2s infinite}
+.s-anim-wrap .aw-r rect{fill:var(--muted)}
+.s-anim-wrap .aw-5{animation:aw-5 3.2s infinite cubic-bezier(.4,0,.2,1)}
+.s-anim-wrap .aw-6{animation:aw-6 3.2s infinite cubic-bezier(.4,0,.2,1)}
+@keyframes aw-col2{0%,20%{opacity:0}35%,85%{opacity:1}100%{opacity:0}}
+@keyframes aw-5{0%,25%{transform:translate(0,0)}50%,85%{transform:translate(21px,-20px)}100%{transform:translate(0,0)}}
+@keyframes aw-6{0%,32%{transform:translate(0,0)}57%,85%{transform:translate(21px,-20px)}100%{transform:translate(0,0)}}
+@media (prefers-reduced-motion:reduce){.s-anim-wrap *{animation:none!important}}
+/* внутрішнє вікно бібліотеки */
+.s-view[hidden]{display:none}
+.s-subhead{margin:-4px 0 6px -8px}
+.s-back{color:var(--muted)}
+#qSub #qlist{max-height:none;margin:0 -10px;border-top:1px solid var(--border)}
+/* редагування цитати на місці: шрифт і відступи ті самі, змінюється лише підкладка — без стрибків */
+.q-item{position:relative}
+.q-t,.q-au{outline:none;border-radius:3px;min-height:1em}
+.q-au:empty::before{content:attr(data-ph);color:var(--muted);opacity:.6}
+.q-au:not(:empty)::before{content:'— '}
+.q-item.editing{background:var(--bg2);box-shadow:inset 0 0 0 1px var(--border);cursor:text}
+.q-item.editing .q-t:focus,.q-item.editing .q-au:focus{background:var(--btn-hover);box-shadow:0 0 0 2px var(--btn-hover)}
+.q-item.editing .q-tools{opacity:1}
+/* інструкція всередині вкладки */
+.s-pane-guide{position:absolute;inset:0}
+.s-main .s-close{z-index:2}
+.s-guide{display:block;width:100%;height:100%;border:0;background:transparent}
+.s-main:has(.s-pane-guide:not([hidden])) .s-close{background:var(--bg)}
+/* під підзаголовком «Цитата дня» не повторюємо ту саму назву в рядку — лишаємо «Показувати цитату над улюбленими» */
+.s-h4 + .s-row .s-label{display:none}
+.s-h4 + .s-row .s-note{color:var(--text);font-size:14px}
+
+/* ===== налаштування v3 ===== */
+/* іконки навігації на 20% більші */
+.s-tab{gap:11px}
+/* Загальне: відгук (над версією) */
+.s-fb2{padding:12px 0 6px}
+.s-fb2 .s-label{font-size:14px;font-weight:500}
+.s-fb2-note{font-size:14px;line-height:1.5;color:var(--text);margin:2px 0 10px}
+.s-fb2-btns{display:flex;gap:8px;flex-wrap:wrap}
+.s-fb2-btns .btn{display:inline-flex;align-items:center;gap:8px;height:32px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:13px;font-weight:500;text-decoration:none}
+.s-fb2-btns .btn:hover{background:var(--btn-hover);border-color:var(--btn-border-hover)}
+.s-rate .fb-stars{font-size:13px}
+.s-rate:hover .fb-stars i{animation:fbStar .5s ease-out forwards}
+.s-rate:hover .fb-stars i:nth-child(1){animation-delay:0s}.s-rate:hover .fb-stars i:nth-child(2){animation-delay:.08s}.s-rate:hover .fb-stars i:nth-child(3){animation-delay:.16s}.s-rate:hover .fb-stars i:nth-child(4){animation-delay:.24s}.s-rate:hover .fb-stars i:nth-child(5){animation-delay:.32s}
+/* Загальне: про продукт — текст базовий, «Сайт» кнопкою з планеткою праворуч */
+.s-about{flex-direction:row;align-items:center;gap:12px;padding:12px 0 4px;font-size:14px}
+.s-about-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;color:var(--text)}
+.s-about .s-ver{font-weight:600}
+.s-site-btn{display:inline-flex;align-items:center;gap:7px;height:32px;box-sizing:border-box;background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:13px;font-weight:500;text-decoration:none;flex:none}
+.s-site-btn:hover{background:var(--btn-hover);border-color:var(--btn-border-hover)}
+/* Дошка: анімація «вертикальні ↔ горизонтальні стовпчики» */
+.s-anim-wrap{width:56px;height:44px;overflow:hidden}
+.s-anim-wrap svg{width:52px;height:40px}
+.s-anim-wrap .aw-main{fill:var(--bg);stroke:var(--border);animation:aw-main 4s infinite cubic-bezier(.4,0,.2,1)}
+.s-anim-wrap .aw-other{fill:var(--btn-hover);stroke:var(--border);animation:aw-other 4s infinite cubic-bezier(.4,0,.2,1)}
+.s-anim-wrap .aw-r rect{fill:var(--muted)}
+.s-anim-wrap .aw-fly{animation:aw-fly 4s infinite cubic-bezier(.4,0,.2,1)}
+.s-anim-wrap .aw-f2{animation-name:aw-fly2}.s-anim-wrap .aw-f3{animation-name:aw-fly3}
+@keyframes aw-main{0%,22%{width:18px}42%,82%{width:40px}96%,100%{width:18px}}
+@keyframes aw-other{0%,22%{transform:none}42%,82%{transform:translateX(30px)}96%,100%{transform:none}}
+@keyframes aw-fly{0%,30%{transform:none}50%,82%{transform:translate(20px,-20px)}96%,100%{transform:none}}
+@keyframes aw-fly2{0%,34%{transform:none}54%,82%{transform:translate(20px,-20px)}96%,100%{transform:none}}
+@keyframes aw-fly3{0%,38%{transform:none}58%,82%{transform:translate(20px,-20px)}96%,100%{transform:none}}
+/* праву частину: прокручуються панелі, хрестик і «Назад» стоять на місці з білим фоном */
+.sdlg.s-tabs-dlg .s-main{overflow:hidden;padding:0}
+.s-tabs-dlg .s-pane{position:absolute;inset:0;overflow-y:auto;padding:18px 22px 16px}
+.s-tabs-dlg .s-pane-guide{padding:0;overflow:hidden}
+.s-main .s-close{background:var(--bg);z-index:3}
+.s-main .s-close:hover{background:var(--btn-hover)}
+#qSub .s-subhead{position:sticky;top:-18px;z-index:2;background:var(--bg);margin:-18px -22px 6px;padding:12px 22px 6px 14px}
+/* бібліотека: цитати розділені лініями */
+#qSub .q-item{border-radius:0;border-bottom:1px solid var(--border)}
+#qSub .q-item:last-child{border-bottom:0}
+#qSub .q-item.editing{border-radius:6px}
+
+.dlg .row .btn.ok:not(.neutral){color:#eb5757}   /* «Видалити» у підтвердженні — червоним */
+
+/* ===== типографіка налаштувань: один підзаголовок і один базовий текст ===== */
+/* підзаголовок — як «Моя бібліотека цитат» */
+.sdlg .s-h4,.sdlg .s-fb2 .s-label{font-size:17px;font-weight:600;color:var(--text);text-transform:none;letter-spacing:0;margin:0 0 4px}
+.sdlg .s-h4{margin-top:14px}
+/* базовий текст — як «Відгук у сторі дуже допомагає…», трохи щільніший інтерліньяж */
+.sdlg .s-label,.sdlg .s-note,.sdlg .s-mode > span,.sdlg .s-mode .muted,.sdlg .s-fb2-note,.sdlg .s-about-txt{font-size:14px;line-height:1.4;color:var(--text)}
+.sdlg .s-label{font-weight:500}   /* назва пункту — той самий базовий текст, лише трохи щільніший */
+.sdlg .s-mode b{font-weight:600}
+.sdlg .s-note{margin-top:2px}
+/* бібліотека: наведення на всю ширину, без білих полів по боках */
+#qSub #qlist{margin:0 -22px}
+#qSub .q-item{padding:10px 22px;gap:10px}
+#qSub .q-item:hover{background:var(--btn-hover)}
+/* редагування: білий фон з легенькою обводкою */
+#qSub .q-item.editing{background:var(--bg);box-shadow:inset 0 0 0 1px var(--btn-border-hover);border-radius:0}
+#qSub .q-item.editing .q-t:focus,#qSub .q-item.editing .q-au:focus{background:none;box-shadow:none}
+/* автор: трохи відступлений від тексту, чорний, з відступом праворуч */
+#qSub .q-a{margin-top:6px;padding-left:16px;color:var(--text);font-size:13px}
+/* «Назад»: напівпрозорий фон з блюром, як під улюбленими */
+#qSub .s-subhead{background:color-mix(in srgb,var(--bg) 82%,transparent);-webkit-backdrop-filter:blur(3.5px);backdrop-filter:blur(3.5px)}
+
+/* темна тема: фон під попапами трохи щільніший */
+:root[data-theme=dark] .overlay,:root[data-theme=dark] .menu-scrim{background:color-mix(in srgb,var(--bg) 60%,transparent)}
+
+/* ВАРІАНТ А: відгук у кінці полоси улюблених (притиснутий праворуч, вирівняний по центру іконок) */
+#favs .fb.fb-in-favs{margin-left:auto;align-self:center;flex:none}
+</style>
+<script>// Симуляція: підміна chrome.* API мок-даними (тема «дизайн»)
+(function(){
+const BR={"Design": [["Brand colors", "https://drop.demo/29"], ["Brand voice and tone", "https://type.demo/30"], ["Brand photo library", "https://star.demo/31"]], "Clients": [["Lumen brand review", "https://chat.demo/32"], ["Harbor rebrand plan", "https://map.demo/33"]], "Archive": [["Brandbook 2024", "https://book.demo/34"]]};const SC=new URLSearchParams(location.search||window.name).get("s")||"search";const BASE={"Today": [["Inbox", "https://mail.demo/1"], ["Calendar", "https://cal.demo/2"], ["Team chat", "https://chat.demo/3"], ["Roadmap 2027", "https://map.demo/4"], ["Standup notes", "https://doc.demo/5"], ["Invoices", "https://money.demo/6"], ["Time tracker", "https://clock.demo/7"]], "Design": [["Design files", "https://pen.demo/8"], ["Brand guidelines", "https://book.demo/9"], ["Icon library", "https://grid.demo/10"], ["Type specimens", "https://type.demo/11"], ["Color palettes", "https://drop.demo/12"], ["Motion references", "https://play.demo/13"], ["Prototype v3", "https://phone.demo/14"]], "Clients": [["Northwind brand book", "https://book.demo/15"], ["Harbor Coffee website", "https://globe.demo/16"], ["Lumen app redesign", "https://phone.demo/17"], ["Contracts", "https://doc.demo/18"], ["Feedback board", "https://chat.demo/19"], ["Budget 2027", "https://chart.demo/20"]], "Reading": [["On craft and patience", "https://doc.demo/21"], ["Grids, explained", "https://grid.demo/22"], ["Why details matter", "https://star.demo/23"], ["Weekend reads", "https://book.demo/24"], ["Podcast queue", "https://play.demo/25"]], "Archive": [["Old brand assets", "https://drop.demo/26"], ["Roadmap 2025", "https://map.demo/27"], ["Workshop slides", "https://chart.demo/28"]]};const LONG=[["Competitor notes", "https://doc.demo/35"], ["Interview: Anna", "https://chat.demo/36"], ["Interview: Tom", "https://chat.demo/37"], ["Survey results", "https://chart.demo/38"], ["Usability checklist", "https://doc.demo/39"], ["Pricing pages", "https://money.demo/40"], ["Onboarding flows", "https://phone.demo/41"], ["Market report", "https://chart.demo/42"], ["Heuristics", "https://star.demo/43"], ["Empty states", "https://grid.demo/44"], ["Search patterns", "https://globe.demo/45"], ["Card sorting", "https://grid.demo/46"], ["Diary study", "https://book.demo/47"], ["Accessibility guide", "https://book.demo/48"], ["Icon trends", "https://drop.demo/49"], ["Landing examples", "https://globe.demo/50"], ["Forms that work", "https://pen.demo/51"], ["Microcopy ideas", "https://type.demo/52"], ["Analytics", "https://chart.demo/53"], ["User journeys", "https://map.demo/54"]];const SPRING=[["Moodboard", "https://drop.demo/55"], ["Launch checklist", "https://doc.demo/56"], ["Landing page copy", "https://type.demo/57"], ["Photo picks", "https://star.demo/58"]];
+const D={};for(const k in BASE){if(SC==="newgroup"&&(k==="Clients"||k==="Reading"))continue;if(SC==="search"&&BR[k])BASE[k]=[...BASE[k],...BR[k]];if(SC==="wrap"&&k==="Design")D["Research"]=LONG;if(SC==="groupdel"&&k==="Design")D["Spring campaign"]=SPRING;if(SC==="sticky"){D[k]=k==="Archive"?BASE[k]:[...BASE[k],...LONG.slice(0,15).map(([t,u],i)=>[t,u+k+i])]}else D[k]=BASE[k]}
+let nid=100;const byId={};
+const mk=(o,p)=>{o.id=String(nid++);o.parentId=p;byId[o.id]=o;return o};
+const root={id:"0",children:[]};byId["0"]=root;
+const bar={id:"1",parentId:"0",title:"Bookmarks bar",children:[]};byId["1"]=bar;
+const other={id:"2",parentId:"0",title:"Other bookmarks",children:[]};byId["2"]=other;
+root.children=[bar,other];
+for(const[g,items]of Object.entries(D)){const f=mk({title:g,children:[]},"1");bar.children.push(f);
+ for(const[t,u]of items)f.children.push(mk({title:t,url:u},f.id));}
+const idx=n=>{(n.children||[]).forEach((c,i)=>{c.index=i;idx(c)});return n};
+const clone=n=>JSON.parse(JSON.stringify(idx(byId[n.parentId]||n)===null?n:n));
+const reindex=()=>idx(root);
+const L={};const ev=()=>({addListener(f){(this.l=this.l||[]).push(f)},l:[]});
+const evs={};['onCreated','onRemoved','onChanged','onMoved','onChildrenReordered'].forEach(k=>evs[k]=ev());
+const fire=k=>setTimeout(()=>evs[k].l.forEach(f=>f()),0);
+const wrap=fn=>(...a)=>{const cb=typeof a[a.length-1]==="function"?a.pop():null;const r=Promise.resolve(fn(...a));if(cb)r.then(cb);return r};
+const detach=n=>{const p=byId[n.parentId];if(p)p.children=p.children.filter(c=>c!==n)};
+const bookmarks={...evs,
+ getTree:wrap(()=>{reindex();return[clone(root)]}),
+ getSubTree:wrap(id=>{reindex();return[clone(byId[id])]}),
+ create:wrap(o=>{const p=byId[o.parentId||"1"];const n=mk({title:o.title||"",...(o.url?{url:o.url}:{children:[]})},p.id);p.children.splice(o.index??p.children.length,0,n);fire('onCreated');return clone(n)}),
+ move:wrap((id,d)=>{const n=byId[id];detach(n);const p=byId[d.parentId||n.parentId];n.parentId=p.id;p.children.splice(Math.min(d.index??p.children.length,p.children.length),0,n);fire('onMoved');return clone(n)}),
+ update:wrap((id,c)=>{Object.assign(byId[id],c);fire('onChanged');return clone(byId[id])}),
+ remove:wrap(id=>{detach(byId[id]);delete byId[id];fire('onRemoved')}),
+ removeTree:wrap(id=>{detach(byId[id]);fire('onRemoved')})};
+const area=()=>{const s={};return{get:wrap(k=>{const o={};const ks=k==null?Object.keys(s):typeof k==="string"?[k]:Array.isArray(k)?k:Object.keys(k);ks.forEach(x=>{if(x in s)o[x]=clone(s[x]);else if(k&&typeof k==="object"&&!Array.isArray(k))o[x]=k[x]});return o}),
+ set:wrap(o=>{Object.assign(s,clone(o))}),remove:wrap(k=>{[].concat(k).forEach(x=>delete s[x])}),onChanged:ev()}};
+window.chrome={bookmarks,storage:{local:area(),sync:area(),onChanged:ev()},
+ runtime:{id:"simulation",getManifest:()=>({version:"1.9.1"}),getURL:p=>p}};
+// симуляція: кілька улюблених одразу, щоб було що тестувати
+{ const want=["Inbox","Calendar","Design files","Roadmap 2027","Team chat","Color palettes","Analytics"].slice(0,SC==="favs"?4:7);
+ const ids=want.map(t=>Object.values(byId).find(n=>n.url&&n.title===t)?.id).filter(Boolean);
+ window.chrome.storage.local.set({favs:ids,helpHidden:true,packPurged:true,qOn:["tour","surprise","langs","theme","board","sticky"].includes(SC),qMode:SC==="library"?"mine":"surprise",qPicks:{surprise:{day:Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),id:"b01"}},quotes:SC==="library"?[{id:"q1",text:"Make it simple, then make it kind",author:"Mom"},{id:"q2",text:"Done is a beautiful word",author:"A note on my desk"}]:[]});
+ if(window.__SIM_INIT) window.chrome.storage.local.set(window.__SIM_INIT);}   // симуляція варіанту А: цитату вимкнено
+// фавіконки: кольорова літера (без мережі)
+const SVC=[[/\/\/web-/,"#a3a29e","◍"],[/spreadsheets/,"#0f9d58","▦"],[/document/,"#4285f4","≡"],[/mail\.google/,"#ea4335","M"],[/calendar\.google/,"#1a73e8","31"],[/drive\.google/,"#fbbc04","▲"],[/notion/,"#000","N"],[/figma/,"#f24e1e","F"],[/youtube/,"#ff0000","▶"],[/linkedin/,"#0a66c2","in"],[/league\.design/,"#111","▲"],[/uakino/,"#f5a623","UA"],[/pipedrive/,"#111","P"],[/airtable/,"#18bfff","A"],[/facebook/,"#0866ff","∞"],[/wikipedia/,"#555","W"],[/tradingview/,"#131722","TV"],[/posthog/,"#f54e00","P"],[/cursor/,"#000","C"],[/zenedu/,"#000","Z"],[/finmap/,"#1fb6a6","F"],[/chrome\.google/,"#34a853","C"]];
+const C=["#e03e3e","#d9730d","#dfab01","#0f7b6c","#0b6e99","#6940a5","#ad1a72","#64473a"];
+// Справжні фавіконки через сервіс Google (у браузері); якщо недоступні — запасна плашка-літера
+window.FAVICON_FALLBACK=u=>FAV_LOCAL(u);
+// якщо справжня фавіконка не завантажилась — одразу підміняємо запасною плашкою (слухач стоїть з самого початку сторінки)
+const __fb=i=>{if(i.tagName!=='IMG'||!/faviconV2/.test(i.src)||i.dataset.fb)return;i.dataset.fb=1;try{i.src=FAV_LOCAL(decodeURIComponent(i.src.split('&url=')[1]))}catch{}};
+document.addEventListener('error',e=>__fb(e.target),true);
+setInterval(()=>document.querySelectorAll('img[src*="faviconV2"]').forEach(i=>{if(i.complete&&!i.naturalWidth)__fb(i)}),700);
+const IC={"mail": ["#d9513c", "<path d=\"M7 10h18v12H7zM7 11l9 7 9-7\"/>"], "cal": ["#2f7bd6", "<path d=\"M8 10h16v14H8zM8 14.500h16M12 7.500v4M20 7.500v4\"/>"], "chat": ["#8a57c2", "<path d=\"M7 9h18v12H15l-5 4v-4H7z\"/>"], "map": ["#1f8a70", "<path d=\"M7 10l6-2 6 2 6-2v14l-6 2-6-2-6 2zM13 8v14M19 10v14\"/>"], "doc": ["#5b6b7f", "<path d=\"M10 7h9l4 4v14H10zM13 15h7M13 19h7\"/>"], "money": ["#3c8f4e", "<path d=\"M9 7h14v18l-3-2-2 2-2-2-2 2-2-2-3 2zM13 13h6M13 17h6\"/>"], "clock": ["#c0793a", "<circle cx=\"16\" cy=\"16\" r=\"9\"/><path d=\"M16 11v5l3.500 2\"/>"], "pen": ["#e0653a", "<path d=\"M8 24l1.500-5.500L20 8l4 4-10.500 10.500zM17.500 10.500l4 4\"/>"], "book": ["#b23b6b", "<path d=\"M9 8h14v16H11a2 2 0 0 1-2-2zM9 22a2 2 0 0 1 2-2h12\"/>"], "grid": ["#4561c9", "<path d=\"M8 8h6.500v6.500H8zM17.500 8H24v6.500h-6.500zM8 17.500h6.500V24H8zM17.500 17.500H24V24h-6.500z\"/>"], "type": ["#37352f", "<path d=\"M9 11V8h14v3M16 8v16M13 24h6\"/>"], "drop": ["#179aa6", "<path d=\"M16 7c4 5 6.500 8 6.500 11.500a6.500 6.500 0 0 1-13 0C9.500 15 12 12 16 7z\"/>"], "play": ["#c8453b", "<path d=\"M12 9l11 7-11 7z\"/>"], "phone": ["#6a5acd", "<path d=\"M11 7h10v18H11zM15 22h2\"/>"], "globe": ["#3a86b8", "<circle cx=\"16\" cy=\"16\" r=\"9\"/><path d=\"M7 16h18M16 7c-6 6-6 12 0 18M16 7c6 6 6 12 0 18\"/>"], "star": ["#d39a1e", "<path d=\"M16 7.500l2.600 5.500 6 .8-4.400 4.200 1.100 6-5.300-2.900-5.300 2.900 1.100-6-4.400-4.200 6-.8z\"/>"], "chart": ["#2e9463", "<path d=\"M9 24V15M16 24V8M23 24v-6\"/>"]};window.FAVICON=u=>{const[c,p]=IC[new URL(u).hostname.split(".")[0]]||IC.globe;return "data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="8" fill="${c}"/><g fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">${p}</g></svg>`)};
+const FAV_LOCAL=u=>{const sv=SVC.find(x=>x[0].test(u));if(sv)return "data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${sv[1]}"/><text x="16" y="22" font-family="-apple-system,Arial" font-size="${sv[2].length>1?13:17}" font-weight="700" fill="#fff" text-anchor="middle">${sv[2]}</text></svg>`);let h="";try{h=new URL(u).hostname.replace(/^www\./,"")}catch{}const c=C[[...h].reduce((a,x)=>a+x.charCodeAt(0),0)%C.length];
+ return "data:image/svg+xml,"+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${c}"/><text x="16" y="22" font-family="-apple-system,Arial" font-size="17" font-weight="600" fill="#fff" text-anchor="middle">${(h[0]||"?").toUpperCase()}</text></svg>`)};
+// GitHub-перевірка оновлень — вимкнено в симуляції
+const of=window.fetch;window.fetch=(u,...a)=>String(u).includes("api.github.com")?Promise.reject(new Error("sim")):of(u,...a);
+})();
+</script>
+<script>// Переклади інтерфейсу. Мова: localStorage.lang = 'auto' | en | uk | es | pt | de | fr | pl | ja.
+(() => {
+  const D = {
+    uk: {
+      'search.ph': 'Пошук закладок…',
+      'group.add': '+ Нова група', 'group.new': 'Нова група', 'group.delete': 'Видалити групу',
+      'group.delConfirm': 'Видалити групу «{t}»?', 'group.delNote': 'Посилання не видаляються — вони перейдуть в «{a}». Видалена буде лише сама група.',
+      'rename.hint': 'Двічі клацніть, щоб перейменувати', 'untitled': 'Без назви',
+      'help': 'Інструкція', 'help.tileTitle': 'Як користуватись закладками', 'settings': 'Налаштування',
+      'theme.system': 'Тема: як у системі', 'theme.light': 'Тема: світла', 'theme.dark': 'Тема: темна',
+      'unsorted': 'Не розібрані', 'unsorted.okAll': '✓ все', 'unsorted.okAllTitle': 'Залишити все там, де лежить',
+      'archive': 'Архів', 'arch.expand': 'Розгорнути архів', 'arch.collapse': 'Згорнути',
+      'arch.create': 'Перетягніть сюди посилання, щоб створити архів',
+      'empty.archive': 'Перетягніть сюди те, що не потрібно щодня', 'empty.col': 'Перетягніть сюди посилання',
+      'nothing': 'Нічого не знайдено',
+      'favs.hint': '★ Перетягніть сюди закладку, щоб додати в улюблені', 'inFavs': 'В улюблених',
+      'dock.fav': 'В улюблені', 'dock.unfav': 'Прибрати з улюблених', 'dock.archive': 'В архів', 'dock.delete': 'Видалити',
+      'menu.openHelp': '📖 Відкрити інструкцію', 'menu.helpArchive': '🗄 Прибрати в архів',
+      'menu.fav': '★ В улюблені', 'menu.unfav': '☆ Прибрати з улюблених', 'menu.seen': '✓ Залишити тут (розібрано)',
+      'menu.rename': '✎ Перейменувати', 'menu.tab': '↗ Відкрити в новій вкладці', 'menu.archive': '🗄 В архів', 'menu.delete': '🗑 Видалити',
+      'undo': 'Повернути', 'toast.groupDel': 'Групу «{t}» видалено, закладки — в «{a}»', 'cancel': 'Скасувати', 'delete': 'Видалити', 'close': 'Закрити',
+      'toast.deleted': 'Видалено «{t}»', 'toast.archived': '«{t}» в архіві',
+      'toast.favAdded': '★ «{t}» в улюблених', 'toast.favRemoved': 'Прибрано з улюблених',
+      'toast.helpArchived': 'Інструкція в архіві. Повернути — правий клік → «★ В улюблені»', 'toast.helpBack': '★ Інструкція знову в улюблених',
+      'q.addFirst': '❝ Додати свою першу цитату', 'q.next': 'Інша цитата', 'q.lib': 'Моя бібліотека цитат', 'q.settings': 'Налаштування цитат',
+      'q.libTitle': 'Моя бібліотека цитат', 'q.ph': 'Люди залучені, коли знають те, що знає CEO — CEO Київстар',
+      'q.hint': 'Одним рядком: «Текст — Автор» · ⌘Enter — зберегти', 'q.add': 'Додати', 'q.save': 'Зберегти',
+      'q.empty': 'Поки порожньо. Додай першу цитату вище.', 'q.today': 'сьогодні', 'q.edit': 'Редагувати', 'q.del': 'Видалити',
+      'q.deleted': 'Цитату видалено',
+      'upd.title': 'Вийшла нова версія {v}', 'upd.note': 'у тебе {c} · онови файли в папці й натисни ↻ у chrome://extensions',
+      'upd.whatsNew': 'Що нового', 'upd.download': '⬇ Завантажити', 'upd.hide': 'Сховати до наступної версії',
+      's.title': 'Налаштування', 's.rateBtn': 'Оцінити', 'q.delConfirm': 'Видалити цитату?', 'q.delNote': 'Цитату буде прибрано з твоєї бібліотеки.', 'back': 'Назад', 'q.authorPh': 'Ім’я автора', 's.tGeneral': 'Загальне', 's.tBoard': 'Дошка', 's.tWidgets': 'Віджети', 's.tHelp': 'Допомога', 's.lang': 'Мова', 's.auto': 'Авто', 's.theme': 'Тема', 's.system': 'Як у системі', 's.light': 'Світла', 's.dark': 'Темна',
+      's.quote': 'Цитата дня', 's.quoteOn': 'Показувати цитату над улюбленими',
+      's.surprise': 'Здивуй мене', 's.surpriseNote': 'Наша бібліотека: видатні люди про любов до роботи, продуктивність і радість життя',
+      's.mine': 'Мої цитати', 's.mineNote': 'Твоя власна бібліотека — додавай, що чіпляє', 's.openLib': 'Відкрити мою бібліотеку',
+      's.help': 'Інструкція', 's.helpNote': 'Усі можливості та гарячі клавіші',
+      's.foot': 'Працюй з любов’ю, кайфуй від процесу',
+      's.site': 'Сайт',
+      's.fb': 'Подобається розширення?', 's.fbNote': 'Відгук у сторі дуже допомагає, а ідеї — роблять наступну версію кращою',
+      's.rate': '★ Оцінити', 's.survey': 'Ідеї для наступної версії',
+      'fb.rTitle': 'Подобається Work-Love-Balance?', 'fb.rText': 'Залиш, будь ласка, відгук у Chrome Web Store — це дуже допомагає',
+      'fb.rBtn': 'Залишити відгук', 'fb.rAlt': 'пройти опитування',
+      'fb.sTitle': 'Що додати в наступній версії?', 'fb.uTitle': 'Як тобі нова версія?', 'fb.sText': '2 хвилини', 'fb.uBtn': 'Як тобі нова версія?',
+      'fb.sBtn': 'Що додати в наступній версії?', 'fb.later': 'Не зараз', 'fb.off': 'Більше не питати',
+      'hint.move': "вибір", 'hint.open': "відкрити", 'hint.tab': "у новій вкладці", 'hint.clear': "очистити",
+      's.wrap': 'Довгі групи — у кілька стовпчиків', 's.wrapNote': 'Група, що не вміщається у висоту, розкладається вбік. Зручно з горизонтальним скролом трекпада',
+    },
+    en: {
+      'search.ph': 'Search bookmarks…',
+      'group.add': '+ New group', 'group.new': 'New group', 'group.delete': 'Delete group',
+      'group.delConfirm': 'Delete the “{t}” group?', 'group.delNote': 'Your links aren’t deleted — they move to “{a}”. Only the group itself is removed.',
+      'rename.hint': 'Double-click to rename', 'untitled': 'Untitled',
+      'help': 'Guide', 'help.tileTitle': 'How it all works', 'settings': 'Settings',
+      'theme.system': 'Theme: system', 'theme.light': 'Theme: light', 'theme.dark': 'Theme: dark',
+      'unsorted': 'Unsorted', 'unsorted.okAll': '✓ all', 'unsorted.okAllTitle': 'Keep everything where it is',
+      'archive': 'Archive', 'arch.expand': 'Open archive', 'arch.collapse': 'Collapse',
+      'arch.create': 'Drop a link here to start your archive',
+      'empty.archive': 'Drop here what you don’t need every day', 'empty.col': 'Drop links here',
+      'nothing': 'Nothing found',
+      'favs.hint': '★ Drag a bookmark here to add it to favorites', 'inFavs': 'In favorites',
+      'dock.fav': 'Add to favorites', 'dock.unfav': 'Remove from favorites', 'dock.archive': 'Archive', 'dock.delete': 'Delete',
+      'menu.openHelp': '📖 Open guide', 'menu.helpArchive': '🗄 Move to archive',
+      'menu.fav': '★ Add to favorites', 'menu.unfav': '☆ Remove from favorites', 'menu.seen': '✓ Keep it here (sorted)',
+      'menu.rename': '✎ Rename', 'menu.tab': '↗ Open in new tab', 'menu.archive': '🗄 Archive', 'menu.delete': '🗑 Delete',
+      'undo': 'Undo', 'toast.groupDel': 'Group “{t}” deleted, links moved to “{a}”', 'cancel': 'Cancel', 'delete': 'Delete', 'close': 'Close',
+      'toast.deleted': 'Deleted “{t}”', 'toast.archived': '“{t}” archived',
+      'toast.favAdded': '★ “{t}” added to favorites', 'toast.favRemoved': 'Removed from favorites',
+      'toast.helpArchived': 'Guide moved to archive. Bring it back: right-click → “★ Add to favorites”', 'toast.helpBack': '★ The guide is back in favorites',
+      'q.addFirst': '❝ Add your first quote', 'q.next': 'Another quote', 'q.lib': 'My quote library', 'q.settings': 'Quote settings',
+      'q.libTitle': 'My quote library', 'q.ph': 'The only way to do great work is to love what you do — Steve Jobs',
+      'q.hint': 'One line: “Text — Author” · ⌘Enter to save', 'q.add': 'Add', 'q.save': 'Save',
+      'q.empty': 'Nothing here yet. Add your first quote above.', 'q.today': 'today', 'q.edit': 'Edit', 'q.del': 'Delete',
+      'q.deleted': 'Quote deleted',
+      'upd.title': 'Version {v} is here', 'upd.note': 'you have {c} · replace the files in your folder and hit ↻ in chrome://extensions',
+      'upd.whatsNew': 'What’s new', 'upd.download': '⬇ Download', 'upd.hide': 'Hide until the next version',
+      's.title': 'Settings', 's.rateBtn': 'Rate it', 'q.delConfirm': 'Delete this quote?', 'q.delNote': 'It will be removed from your library.', 'back': 'Back', 'q.authorPh': 'Author', 's.tGeneral': 'General', 's.tBoard': 'Board', 's.tWidgets': 'Widgets', 's.tHelp': 'Help', 's.lang': 'Language', 's.auto': 'Auto', 's.theme': 'Theme', 's.system': 'System', 's.light': 'Light', 's.dark': 'Dark',
+      's.quote': 'Quote of the day', 's.quoteOn': 'Show a quote above your favorites',
+      's.surprise': 'Surprise me', 's.surpriseNote': 'Our library: remarkable people on loving your work, getting things done and enjoying life',
+      's.mine': 'My quotes', 's.mineNote': 'Your own library — collect what moves you', 's.openLib': 'Open my library',
+      's.help': 'Guide', 's.helpNote': 'Everything it can do, plus shortcuts',
+      's.foot': 'Work with love, enjoy the process',
+      's.site': 'Website',
+      's.fb': 'Enjoying the extension?', 's.fbNote': 'A store review helps a lot, and your ideas shape the next version',
+      's.rate': '★ Rate it', 's.survey': 'Ideas for the next version',
+      'fb.rTitle': 'Enjoying Work-Love-Balance?', 'fb.rText': 'Please leave a review in the Chrome Web Store — it really helps',
+      'fb.rBtn': 'Leave a review', 'fb.rAlt': 'take a survey',
+      'fb.sTitle': 'What should we add next?', 'fb.uTitle': 'How do you like the new version?', 'fb.sText': '2 minutes', 'fb.uBtn': 'How do you like the new version?',
+      'fb.sBtn': 'What should we add next?', 'fb.later': 'Not now', 'fb.off': 'Don’t ask again',
+      'hint.move': "move", 'hint.open': "open", 'hint.tab': "in a new tab", 'hint.clear': "clear",
+      's.wrap': 'Long groups in several columns', 's.wrapNote': 'A group taller than the screen spreads sideways. Handy with trackpad horizontal scrolling',
+    },
+    es: {"search.ph": "Buscar marcadores…", "group.add": "+ Nuevo grupo", "group.new": "Nuevo grupo", "group.delete": "Eliminar grupo", "group.delConfirm": "¿Eliminar el grupo «{t}»?", "group.delNote": "Los enlaces no se eliminan: pasan a «{a}». Solo se elimina el grupo.", "rename.hint": "Doble clic para renombrar", "untitled": "Sin título", "help": "Guía", "help.tileTitle": "Cómo funciona todo", "settings": "Ajustes", "theme.system": "Tema: sistema", "theme.light": "Tema: claro", "theme.dark": "Tema: oscuro", "unsorted": "Sin ordenar", "unsorted.okAll": "✓ todo", "unsorted.okAllTitle": "Dejar todo donde está", "archive": "Archivo", "arch.expand": "Abrir archivo", "arch.collapse": "Contraer", "arch.create": "Suelta aquí un enlace para crear tu archivo", "empty.archive": "Suelta aquí lo que no necesitas a diario", "empty.col": "Suelta enlaces aquí", "nothing": "No se encontró nada", "favs.hint": "★ Arrastra un marcador aquí para añadirlo a favoritos", "inFavs": "En favoritos", "dock.fav": "Añadir a favoritos", "dock.unfav": "Quitar de favoritos", "dock.archive": "Archivar", "dock.delete": "Eliminar", "menu.openHelp": "📖 Abrir guía", "menu.helpArchive": "🗄 Mover al archivo", "menu.fav": "★ Añadir a favoritos", "menu.unfav": "☆ Quitar de favoritos", "menu.seen": "✓ Dejarlo aquí (ordenado)", "menu.rename": "✎ Renombrar", "menu.tab": "↗ Abrir en pestaña nueva", "menu.archive": "🗄 Archivar", "menu.delete": "🗑 Eliminar", "undo": "Deshacer", "toast.groupDel": "Grupo «{t}» eliminado, los enlaces están en «{a}»", "cancel": "Cancelar", "delete": "Eliminar", "close": "Cerrar", "toast.deleted": "«{t}» eliminado", "toast.archived": "«{t}» archivado", "toast.favAdded": "★ «{t}» añadido a favoritos", "toast.favRemoved": "Quitado de favoritos", "toast.helpArchived": "La guía se movió al archivo. Para recuperarla: clic derecho → «★ Añadir a favoritos»", "toast.helpBack": "★ La guía vuelve a estar en favoritos", "q.addFirst": "❝ Añade tu primera cita", "q.next": "Otra cita", "q.lib": "Mi biblioteca de citas", "q.settings": "Ajustes de citas", "q.libTitle": "Mi biblioteca de citas", "q.ph": "La única forma de hacer un gran trabajo es amar lo que haces — Steve Jobs", "q.hint": "Una línea: «Texto — Autor» · ⌘Enter para guardar", "q.add": "Añadir", "q.save": "Guardar", "q.empty": "Aún no hay nada. Añade tu primera cita arriba.", "q.today": "hoy", "q.edit": "Editar", "q.del": "Eliminar", "q.deleted": "Cita eliminada", "upd.title": "Ya está aquí la versión {v}", "upd.note": "tienes la {c} · reemplaza los archivos de tu carpeta y pulsa ↻ en chrome://extensions", "upd.whatsNew": "Novedades", "upd.download": "⬇ Descargar", "upd.hide": "Ocultar hasta la próxima versión", "s.title": "Ajustes", "s.rateBtn": "Valorar", "q.delConfirm": "¿Eliminar esta cita?", "q.delNote": "Se quitará de tu biblioteca.", "back": "Atrás", "q.authorPh": "Autor", "s.tGeneral": "General", "s.tBoard": "Tablero", "s.tWidgets": "Widgets", "s.tHelp": "Ayuda", "s.lang": "Idioma", "s.auto": "Auto", "s.theme": "Tema", "s.system": "Sistema", "s.light": "Claro", "s.dark": "Oscuro", "s.quote": "Cita del día", "s.quoteOn": "Mostrar una cita encima de tus favoritos", "s.surprise": "Sorpréndeme", "s.surpriseNote": "Nuestra biblioteca (en inglés): grandes personas sobre amar tu trabajo, hacer las cosas y disfrutar la vida", "s.mine": "Mis citas", "s.mineNote": "Tu propia biblioteca: guarda lo que te inspira", "s.openLib": "Abrir mi biblioteca", "s.help": "Guía", "s.helpNote": "Todo lo que puede hacer, y atajos", "s.foot": "Trabaja con amor, disfruta el proceso", "s.site": "Sitio web", "s.fb": "¿Te gusta la extensión?", "s.fbNote": "Una reseña en la tienda ayuda mucho, y tus ideas dan forma a la próxima versión", "s.rate": "★ Valorar", "s.survey": "Ideas para la próxima versión", "fb.rBtn": "Dejar una reseña", "fb.rAlt": "hacer la encuesta", "fb.sBtn": "¿Qué añadimos después?", "fb.uBtn": "¿Qué te parece la nueva versión?", "fb.sText": "2 minutos", "fb.later": "Ahora no", "fb.off": "No volver a preguntar", "s.wrap": "Grupos largos en varias columnas", "s.wrapNote": "Un grupo más alto que la pantalla se extiende a lo ancho. Cómodo con el desplazamiento horizontal del trackpad", "hint.move": "moverse", "hint.open": "abrir", "hint.tab": "en pestaña nueva", "hint.clear": "borrar"},
+    pt: {"search.ph": "Pesquisar favoritos…", "group.add": "+ Novo grupo", "group.new": "Novo grupo", "group.delete": "Excluir grupo", "group.delConfirm": "Excluir o grupo “{t}”?", "group.delNote": "Os links não são excluídos: vão para “{a}”. Só o grupo é removido.", "rename.hint": "Clique duas vezes para renomear", "untitled": "Sem título", "help": "Guia", "help.tileTitle": "Como tudo funciona", "settings": "Configurações", "theme.system": "Tema: sistema", "theme.light": "Tema: claro", "theme.dark": "Tema: escuro", "unsorted": "Não organizados", "unsorted.okAll": "✓ tudo", "unsorted.okAllTitle": "Deixar tudo onde está", "archive": "Arquivo", "arch.expand": "Abrir arquivo", "arch.collapse": "Recolher", "arch.create": "Solte um link aqui para criar seu arquivo", "empty.archive": "Solte aqui o que você não usa todo dia", "empty.col": "Solte links aqui", "nothing": "Nada encontrado", "favs.hint": "★ Arraste um favorito para cá para fixá-lo", "inFavs": "Nos fixados", "dock.fav": "Fixar", "dock.unfav": "Desafixar", "dock.archive": "Arquivar", "dock.delete": "Excluir", "menu.openHelp": "📖 Abrir guia", "menu.helpArchive": "🗄 Mover para o arquivo", "menu.fav": "★ Fixar", "menu.unfav": "☆ Desafixar", "menu.seen": "✓ Deixar aqui (organizado)", "menu.rename": "✎ Renomear", "menu.tab": "↗ Abrir em nova aba", "menu.archive": "🗄 Arquivar", "menu.delete": "🗑 Excluir", "undo": "Desfazer", "toast.groupDel": "Grupo “{t}” excluído, os links estão em “{a}”", "cancel": "Cancelar", "delete": "Excluir", "close": "Fechar", "toast.deleted": "“{t}” excluído", "toast.archived": "“{t}” arquivado", "toast.favAdded": "★ “{t}” fixado", "toast.favRemoved": "Desafixado", "toast.helpArchived": "O guia foi para o arquivo. Para trazê-lo de volta: clique direito → “★ Fixar”", "toast.helpBack": "★ O guia voltou para os fixados", "q.addFirst": "❝ Adicione sua primeira citação", "q.next": "Outra citação", "q.lib": "Minha biblioteca de citações", "q.settings": "Configurações de citações", "q.libTitle": "Minha biblioteca de citações", "q.ph": "A única maneira de fazer um ótimo trabalho é amar o que você faz — Steve Jobs", "q.hint": "Uma linha: “Texto — Autor” · ⌘Enter para salvar", "q.add": "Adicionar", "q.save": "Salvar", "q.empty": "Ainda não há nada. Adicione sua primeira citação acima.", "q.today": "hoje", "q.edit": "Editar", "q.del": "Excluir", "q.deleted": "Citação excluída", "upd.title": "A versão {v} chegou", "upd.note": "você tem a {c} · substitua os arquivos da sua pasta e clique em ↻ em chrome://extensions", "upd.whatsNew": "Novidades", "upd.download": "⬇ Baixar", "upd.hide": "Ocultar até a próxima versão", "s.title": "Configurações", "s.rateBtn": "Avaliar", "q.delConfirm": "Excluir esta citação?", "q.delNote": "Ela será removida da sua biblioteca.", "back": "Voltar", "q.authorPh": "Autor", "s.tGeneral": "Geral", "s.tBoard": "Quadro", "s.tWidgets": "Widgets", "s.tHelp": "Ajuda", "s.lang": "Idioma", "s.auto": "Automático", "s.theme": "Tema", "s.system": "Sistema", "s.light": "Claro", "s.dark": "Escuro", "s.quote": "Citação do dia", "s.quoteOn": "Mostrar uma citação acima dos fixados", "s.surprise": "Surpreenda-me", "s.surpriseNote": "Nossa biblioteca (em inglês): grandes nomes sobre amar o trabalho, fazer acontecer e curtir a vida", "s.mine": "Minhas citações", "s.mineNote": "Sua própria biblioteca: guarde o que te inspira", "s.openLib": "Abrir minha biblioteca", "s.help": "Guia", "s.helpNote": "Tudo o que ele faz, e atalhos", "s.foot": "Trabalhe com amor, curta o processo", "s.site": "Site", "s.fb": "Curtindo a extensão?", "s.fbNote": "Uma avaliação na loja ajuda muito, e suas ideias moldam a próxima versão", "s.rate": "★ Avaliar", "s.survey": "Ideias para a próxima versão", "fb.rBtn": "Deixar avaliação", "fb.rAlt": "responder à pesquisa", "fb.sBtn": "O que adicionamos a seguir?", "fb.uBtn": "O que achou da nova versão?", "fb.sText": "2 minutos", "fb.later": "Agora não", "fb.off": "Não perguntar de novo", "s.wrap": "Grupos longos em várias colunas", "s.wrapNote": "Um grupo mais alto que a tela se espalha para o lado. Prático com a rolagem horizontal do trackpad", "hint.move": "navegar", "hint.open": "abrir", "hint.tab": "em nova aba", "hint.clear": "limpar"},
+    de: {"search.ph": "Lesezeichen suchen…", "group.add": "+ Neue Gruppe", "group.new": "Neue Gruppe", "group.delete": "Gruppe löschen", "group.delConfirm": "Gruppe „{t}“ löschen?", "group.delNote": "Die Links werden nicht gelöscht, sondern wandern nach „{a}“. Nur die Gruppe selbst wird entfernt.", "rename.hint": "Doppelklick zum Umbenennen", "untitled": "Ohne Titel", "help": "Anleitung", "help.tileTitle": "So funktioniert’s", "settings": "Einstellungen", "theme.system": "Design: System", "theme.light": "Design: hell", "theme.dark": "Design: dunkel", "unsorted": "Unsortiert", "unsorted.okAll": "✓ alle", "unsorted.okAllTitle": "Alles lassen, wo es ist", "archive": "Archiv", "arch.expand": "Archiv öffnen", "arch.collapse": "Einklappen", "arch.create": "Link hierher ziehen, um dein Archiv anzulegen", "empty.archive": "Hierher, was du nicht täglich brauchst", "empty.col": "Links hierher ziehen", "nothing": "Nichts gefunden", "favs.hint": "★ Lesezeichen hierher ziehen, um es zu den Favoriten hinzuzufügen", "inFavs": "In Favoriten", "dock.fav": "Zu Favoriten", "dock.unfav": "Aus Favoriten entfernen", "dock.archive": "Archivieren", "dock.delete": "Löschen", "menu.openHelp": "📖 Anleitung öffnen", "menu.helpArchive": "🗄 Ins Archiv verschieben", "menu.fav": "★ Zu Favoriten", "menu.unfav": "☆ Aus Favoriten entfernen", "menu.seen": "✓ Hier lassen (sortiert)", "menu.rename": "✎ Umbenennen", "menu.tab": "↗ In neuem Tab öffnen", "menu.archive": "🗄 Archivieren", "menu.delete": "🗑 Löschen", "undo": "Rückgängig", "toast.groupDel": "Gruppe „{t}“ gelöscht, Links sind in „{a}“", "cancel": "Abbrechen", "delete": "Löschen", "close": "Schließen", "toast.deleted": "„{t}“ gelöscht", "toast.archived": "„{t}“ archiviert", "toast.favAdded": "★ „{t}“ zu Favoriten hinzugefügt", "toast.favRemoved": "Aus Favoriten entfernt", "toast.helpArchived": "Anleitung ins Archiv verschoben. Zurückholen: Rechtsklick → „★ Zu Favoriten“", "toast.helpBack": "★ Die Anleitung ist wieder in den Favoriten", "q.addFirst": "❝ Füge dein erstes Zitat hinzu", "q.next": "Anderes Zitat", "q.lib": "Meine Zitatesammlung", "q.settings": "Zitat-Einstellungen", "q.libTitle": "Meine Zitatesammlung", "q.ph": "Der einzige Weg, großartige Arbeit zu leisten, ist zu lieben, was man tut — Steve Jobs", "q.hint": "Eine Zeile: „Text — Autor“ · ⌘Enter zum Speichern", "q.add": "Hinzufügen", "q.save": "Speichern", "q.empty": "Noch nichts hier. Füge oben dein erstes Zitat hinzu.", "q.today": "heute", "q.edit": "Bearbeiten", "q.del": "Löschen", "q.deleted": "Zitat gelöscht", "upd.title": "Version {v} ist da", "upd.note": "du hast {c} · ersetze die Dateien in deinem Ordner und klicke ↻ in chrome://extensions", "upd.whatsNew": "Was ist neu", "upd.download": "⬇ Herunterladen", "upd.hide": "Bis zur nächsten Version ausblenden", "s.title": "Einstellungen", "s.rateBtn": "Bewerten", "q.delConfirm": "Dieses Zitat löschen?", "q.delNote": "Es wird aus deiner Bibliothek entfernt.", "back": "Zurück", "q.authorPh": "Autor", "s.tGeneral": "Allgemein", "s.tBoard": "Board", "s.tWidgets": "Widgets", "s.tHelp": "Hilfe", "s.lang": "Sprache", "s.auto": "Auto", "s.theme": "Design", "s.system": "System", "s.light": "Hell", "s.dark": "Dunkel", "s.quote": "Zitat des Tages", "s.quoteOn": "Ein Zitat über deinen Favoriten zeigen", "s.surprise": "Überrasch mich", "s.surpriseNote": "Unsere Sammlung (auf Englisch): große Menschen über Liebe zur Arbeit, Dinge erledigen und Lebensfreude", "s.mine": "Meine Zitate", "s.mineNote": "Deine eigene Sammlung: sammle, was dich bewegt", "s.openLib": "Meine Sammlung öffnen", "s.help": "Anleitung", "s.helpNote": "Alles, was es kann, plus Tastenkürzel", "s.foot": "Arbeite mit Liebe, genieße den Prozess", "s.site": "Website", "s.fb": "Gefällt dir die Erweiterung?", "s.fbNote": "Eine Bewertung im Store hilft sehr, und deine Ideen prägen die nächste Version", "s.rate": "★ Bewerten", "s.survey": "Ideen für die nächste Version", "fb.rBtn": "Bewertung schreiben", "fb.rAlt": "Umfrage machen", "fb.sBtn": "Was sollen wir als Nächstes bauen?", "fb.uBtn": "Wie gefällt dir die neue Version?", "fb.sText": "2 Minuten", "fb.later": "Nicht jetzt", "fb.off": "Nicht mehr fragen", "s.wrap": "Lange Gruppen in mehreren Spalten", "s.wrapNote": "Eine Gruppe, die höher als der Bildschirm ist, breitet sich seitlich aus. Praktisch mit horizontalem Trackpad-Scrollen", "hint.move": "auswählen", "hint.open": "öffnen", "hint.tab": "im neuen Tab", "hint.clear": "leeren"},
+    fr: {"search.ph": "Rechercher dans les favoris…", "group.add": "+ Nouveau groupe", "group.new": "Nouveau groupe", "group.delete": "Supprimer le groupe", "group.delConfirm": "Supprimer le groupe « {t} » ?", "group.delNote": "Les liens ne sont pas supprimés : ils vont dans « {a} ». Seul le groupe est supprimé.", "rename.hint": "Double-clic pour renommer", "untitled": "Sans titre", "help": "Guide", "help.tileTitle": "Comment ça marche", "settings": "Réglages", "theme.system": "Thème : système", "theme.light": "Thème : clair", "theme.dark": "Thème : sombre", "unsorted": "À trier", "unsorted.okAll": "✓ tout", "unsorted.okAllTitle": "Tout laisser en place", "archive": "Archives", "arch.expand": "Ouvrir les archives", "arch.collapse": "Replier", "arch.create": "Déposez un lien ici pour créer vos archives", "empty.archive": "Déposez ici ce dont vous n’avez pas besoin chaque jour", "empty.col": "Déposez des liens ici", "nothing": "Aucun résultat", "favs.hint": "★ Glissez un favori ici pour l’épingler", "inFavs": "Épinglé", "dock.fav": "Épingler", "dock.unfav": "Désépingler", "dock.archive": "Archiver", "dock.delete": "Supprimer", "menu.openHelp": "📖 Ouvrir le guide", "menu.helpArchive": "🗄 Ranger dans les archives", "menu.fav": "★ Épingler", "menu.unfav": "☆ Désépingler", "menu.seen": "✓ Laisser ici (trié)", "menu.rename": "✎ Renommer", "menu.tab": "↗ Ouvrir dans un nouvel onglet", "menu.archive": "🗄 Archiver", "menu.delete": "🗑 Supprimer", "undo": "Annuler", "toast.groupDel": "Groupe « {t} » supprimé, les liens sont dans « {a} »", "cancel": "Annuler", "delete": "Supprimer", "close": "Fermer", "toast.deleted": "« {t} » supprimé", "toast.archived": "« {t} » archivé", "toast.favAdded": "★ « {t} » épinglé", "toast.favRemoved": "Désépinglé", "toast.helpArchived": "Le guide est dans les archives. Pour le récupérer : clic droit → « ★ Épingler »", "toast.helpBack": "★ Le guide est de retour", "q.addFirst": "❝ Ajoutez votre première citation", "q.next": "Autre citation", "q.lib": "Ma bibliothèque de citations", "q.settings": "Réglages des citations", "q.libTitle": "Ma bibliothèque de citations", "q.ph": "La seule façon de faire du bon travail est d’aimer ce que vous faites — Steve Jobs", "q.hint": "Une ligne : « Texte — Auteur » · ⌘Entrée pour enregistrer", "q.add": "Ajouter", "q.save": "Enregistrer", "q.empty": "Rien pour l’instant. Ajoutez votre première citation ci-dessus.", "q.today": "aujourd’hui", "q.edit": "Modifier", "q.del": "Supprimer", "q.deleted": "Citation supprimée", "upd.title": "La version {v} est disponible", "upd.note": "vous avez la {c} · remplacez les fichiers de votre dossier et cliquez sur ↻ dans chrome://extensions", "upd.whatsNew": "Nouveautés", "upd.download": "⬇ Télécharger", "upd.hide": "Masquer jusqu’à la prochaine version", "s.title": "Réglages", "s.rateBtn": "Noter", "q.delConfirm": "Supprimer cette citation ?", "q.delNote": "Elle sera retirée de ta bibliothèque.", "back": "Retour", "q.authorPh": "Auteur", "s.tGeneral": "Général", "s.tBoard": "Tableau", "s.tWidgets": "Widgets", "s.tHelp": "Aide", "s.lang": "Langue", "s.auto": "Auto", "s.theme": "Thème", "s.system": "Système", "s.light": "Clair", "s.dark": "Sombre", "s.quote": "Citation du jour", "s.quoteOn": "Afficher une citation au-dessus des favoris épinglés", "s.surprise": "Surprenez-moi", "s.surpriseNote": "Notre bibliothèque (en anglais) : de grandes personnes sur l’amour du travail, l’efficacité et la joie de vivre", "s.mine": "Mes citations", "s.mineNote": "Votre propre bibliothèque : gardez ce qui vous touche", "s.openLib": "Ouvrir ma bibliothèque", "s.help": "Guide", "s.helpNote": "Tout ce qu’il sait faire, et les raccourcis", "s.foot": "Travaillez avec amour, savourez le processus", "s.site": "Site web", "s.fb": "L’extension vous plaît ?", "s.fbNote": "Un avis sur le store aide beaucoup, et vos idées façonnent la prochaine version", "s.rate": "★ Noter", "s.survey": "Idées pour la prochaine version", "fb.rBtn": "Laisser un avis", "fb.rAlt": "répondre au sondage", "fb.sBtn": "Que faut-il ajouter ensuite ?", "fb.uBtn": "Que pensez-vous de la nouvelle version ?", "fb.sText": "2 minutes", "fb.later": "Pas maintenant", "fb.off": "Ne plus demander", "s.wrap": "Longs groupes sur plusieurs colonnes", "s.wrapNote": "Un groupe plus haut que l’écran s’étale sur le côté. Pratique avec le défilement horizontal du trackpad", "hint.move": "naviguer", "hint.open": "ouvrir", "hint.tab": "dans un nouvel onglet", "hint.clear": "effacer"},
+    pl: {"search.ph": "Szukaj zakładek…", "group.add": "+ Nowa grupa", "group.new": "Nowa grupa", "group.delete": "Usuń grupę", "group.delConfirm": "Usunąć grupę „{t}”?", "group.delNote": "Linki nie są usuwane — trafią do „{a}”. Usunięta zostanie tylko sama grupa.", "rename.hint": "Kliknij dwukrotnie, aby zmienić nazwę", "untitled": "Bez nazwy", "help": "Instrukcja", "help.tileTitle": "Jak to działa", "settings": "Ustawienia", "theme.system": "Motyw: systemowy", "theme.light": "Motyw: jasny", "theme.dark": "Motyw: ciemny", "unsorted": "Nieposortowane", "unsorted.okAll": "✓ wszystko", "unsorted.okAllTitle": "Zostaw wszystko na miejscu", "archive": "Archiwum", "arch.expand": "Otwórz archiwum", "arch.collapse": "Zwiń", "arch.create": "Upuść tu link, aby utworzyć archiwum", "empty.archive": "Upuść tu to, czego nie potrzebujesz codziennie", "empty.col": "Upuść tu linki", "nothing": "Nic nie znaleziono", "favs.hint": "★ Przeciągnij tu zakładkę, aby dodać ją do ulubionych", "inFavs": "W ulubionych", "dock.fav": "Do ulubionych", "dock.unfav": "Usuń z ulubionych", "dock.archive": "Archiwizuj", "dock.delete": "Usuń", "menu.openHelp": "📖 Otwórz instrukcję", "menu.helpArchive": "🗄 Przenieś do archiwum", "menu.fav": "★ Do ulubionych", "menu.unfav": "☆ Usuń z ulubionych", "menu.seen": "✓ Zostaw tutaj (posortowane)", "menu.rename": "✎ Zmień nazwę", "menu.tab": "↗ Otwórz w nowej karcie", "menu.archive": "🗄 Archiwizuj", "menu.delete": "🗑 Usuń", "undo": "Cofnij", "toast.groupDel": "Grupa „{t}” usunięta, linki są w „{a}”", "cancel": "Anuluj", "delete": "Usuń", "close": "Zamknij", "toast.deleted": "Usunięto „{t}”", "toast.archived": "„{t}” w archiwum", "toast.favAdded": "★ „{t}” dodano do ulubionych", "toast.favRemoved": "Usunięto z ulubionych", "toast.helpArchived": "Instrukcja trafiła do archiwum. Aby ją przywrócić: prawy klik → „★ Do ulubionych”", "toast.helpBack": "★ Instrukcja wróciła do ulubionych", "q.addFirst": "❝ Dodaj pierwszy cytat", "q.next": "Inny cytat", "q.lib": "Moja biblioteka cytatów", "q.settings": "Ustawienia cytatów", "q.libTitle": "Moja biblioteka cytatów", "q.ph": "Jedynym sposobem na wspaniałą pracę jest kochać to, co się robi — Steve Jobs", "q.hint": "Jedna linia: „Tekst — Autor” · ⌘Enter, aby zapisać", "q.add": "Dodaj", "q.save": "Zapisz", "q.empty": "Na razie pusto. Dodaj pierwszy cytat powyżej.", "q.today": "dziś", "q.edit": "Edytuj", "q.del": "Usuń", "q.deleted": "Cytat usunięty", "upd.title": "Jest wersja {v}", "upd.note": "masz {c} · podmień pliki w folderze i kliknij ↻ w chrome://extensions", "upd.whatsNew": "Co nowego", "upd.download": "⬇ Pobierz", "upd.hide": "Ukryj do następnej wersji", "s.title": "Ustawienia", "s.rateBtn": "Oceń", "q.delConfirm": "Usunąć ten cytat?", "q.delNote": "Zostanie usunięty z twojej biblioteki.", "back": "Wstecz", "q.authorPh": "Autor", "s.tGeneral": "Ogólne", "s.tBoard": "Tablica", "s.tWidgets": "Widżety", "s.tHelp": "Pomoc", "s.lang": "Język", "s.auto": "Auto", "s.theme": "Motyw", "s.system": "Systemowy", "s.light": "Jasny", "s.dark": "Ciemny", "s.quote": "Cytat dnia", "s.quoteOn": "Pokazuj cytat nad ulubionymi", "s.surprise": "Zaskocz mnie", "s.surpriseNote": "Nasza biblioteka (po angielsku): wielcy ludzie o miłości do pracy, skuteczności i radości życia", "s.mine": "Moje cytaty", "s.mineNote": "Twoja własna biblioteka: zbieraj to, co cię porusza", "s.openLib": "Otwórz moją bibliotekę", "s.help": "Instrukcja", "s.helpNote": "Wszystko, co potrafi, i skróty", "s.foot": "Pracuj z miłością, ciesz się procesem", "s.site": "Strona", "s.fb": "Podoba ci się rozszerzenie?", "s.fbNote": "Opinia w sklepie bardzo pomaga, a twoje pomysły kształtują następną wersję", "s.rate": "★ Oceń", "s.survey": "Pomysły na następną wersję", "fb.rBtn": "Zostaw opinię", "fb.rAlt": "wypełnij ankietę", "fb.sBtn": "Co dodać w następnej wersji?", "fb.uBtn": "Jak ci się podoba nowa wersja?", "fb.sText": "2 minuty", "fb.later": "Nie teraz", "fb.off": "Nie pytaj więcej", "s.wrap": "Długie grupy w kilku kolumnach", "s.wrapNote": "Grupa wyższa niż ekran rozkłada się na boki. Wygodne z poziomym przewijaniem na gładziku", "hint.move": "wybór", "hint.open": "otwórz", "hint.tab": "w nowej karcie", "hint.clear": "wyczyść"},
+    ja: {"search.ph": "ブックマークを検索…", "group.add": "+ 新しいグループ", "group.new": "新しいグループ", "group.delete": "グループを削除", "group.delConfirm": "「{t}」グループを削除しますか？", "group.delNote": "リンクは削除されず「{a}」に移動します。削除されるのはグループだけです。", "rename.hint": "ダブルクリックで名前を変更", "untitled": "無題", "help": "ガイド", "help.tileTitle": "使い方", "settings": "設定", "theme.system": "テーマ：システム", "theme.light": "テーマ：ライト", "theme.dark": "テーマ：ダーク", "unsorted": "未整理", "unsorted.okAll": "✓ すべて", "unsorted.okAllTitle": "すべてそのままにする", "archive": "アーカイブ", "arch.expand": "アーカイブを開く", "arch.collapse": "折りたたむ", "arch.create": "リンクをここにドロップしてアーカイブを作成", "empty.archive": "毎日使わないものはここへ", "empty.col": "リンクをここにドロップ", "nothing": "見つかりませんでした", "favs.hint": "★ ブックマークをここにドラッグしてお気に入りに追加", "inFavs": "お気に入り", "dock.fav": "お気に入りに追加", "dock.unfav": "お気に入りから外す", "dock.archive": "アーカイブ", "dock.delete": "削除", "menu.openHelp": "📖 ガイドを開く", "menu.helpArchive": "🗄 アーカイブへ移動", "menu.fav": "★ お気に入りに追加", "menu.unfav": "☆ お気に入りから外す", "menu.seen": "✓ ここに残す（整理済み）", "menu.rename": "✎ 名前を変更", "menu.tab": "↗ 新しいタブで開く", "menu.archive": "🗄 アーカイブ", "menu.delete": "🗑 削除", "undo": "元に戻す", "toast.groupDel": "「{t}」を削除しました。リンクは「{a}」にあります", "cancel": "キャンセル", "delete": "削除", "close": "閉じる", "toast.deleted": "「{t}」を削除しました", "toast.archived": "「{t}」をアーカイブしました", "toast.favAdded": "★「{t}」をお気に入りに追加しました", "toast.favRemoved": "お気に入りから外しました", "toast.helpArchived": "ガイドをアーカイブへ移動しました。戻すには：右クリック →「★ お気に入りに追加」", "toast.helpBack": "★ ガイドがお気に入りに戻りました", "q.addFirst": "❝ 最初の名言を追加", "q.next": "別の名言", "q.lib": "マイ名言ライブラリ", "q.settings": "名言の設定", "q.libTitle": "マイ名言ライブラリ", "q.ph": "偉大な仕事をする唯一の方法は、自分の仕事を愛することだ — スティーブ・ジョブズ", "q.hint": "1行で：「本文 — 著者」 · ⌘Enterで保存", "q.add": "追加", "q.save": "保存", "q.empty": "まだ何もありません。上から最初の名言を追加しましょう。", "q.today": "今日", "q.edit": "編集", "q.del": "削除", "q.deleted": "名言を削除しました", "upd.title": "バージョン {v} が出ました", "upd.note": "現在は {c} · フォルダ内のファイルを置き換えて chrome://extensions で ↻ を押してください", "upd.whatsNew": "新機能", "upd.download": "⬇ ダウンロード", "upd.hide": "次のバージョンまで非表示", "s.title": "設定", "s.rateBtn": "評価する", "q.delConfirm": "この引用を削除しますか？", "q.delNote": "ライブラリから削除されます。", "back": "戻る", "q.authorPh": "著者", "s.tGeneral": "一般", "s.tBoard": "ボード", "s.tWidgets": "ウィジェット", "s.tHelp": "ヘルプ", "s.lang": "言語", "s.auto": "自動", "s.theme": "テーマ", "s.system": "システム", "s.light": "ライト", "s.dark": "ダーク", "s.quote": "今日の名言", "s.quoteOn": "お気に入りの上に名言を表示", "s.surprise": "おまかせ", "s.surpriseNote": "私たちのライブラリ（英語）：仕事への愛、物事をやり遂げること、人生を楽しむことについての偉人の言葉", "s.mine": "マイ名言", "s.mineNote": "自分だけのライブラリ — 心に響く言葉を集めよう", "s.openLib": "マイライブラリを開く", "s.help": "ガイド", "s.helpNote": "できることとショートカットのすべて", "s.foot": "愛をもって働き、プロセスを楽しもう", "s.site": "サイト", "s.fb": "この拡張機能は気に入りましたか？", "s.fbNote": "ストアのレビューは大きな助けになり、アイデアは次のバージョンに生かされます", "s.rate": "★ 評価する", "s.survey": "次のバージョンへのアイデア", "fb.rBtn": "レビューを書く", "fb.rAlt": "アンケートに答える", "fb.sBtn": "次に何を追加しましょう？", "fb.uBtn": "新しいバージョンはいかがですか？", "fb.sText": "2分", "fb.later": "今はしない", "fb.off": "今後表示しない", "s.wrap": "長いグループを複数列に", "s.wrapNote": "画面より長いグループを横に広げます。トラックパッドの横スクロールに便利です", "hint.move": "移動", "hint.open": "開く", "hint.tab": "新しいタブで", "hint.clear": "クリア"},
+  };
+  let pref = 'auto';
+  try { pref = localStorage.lang || 'auto'; } catch {}
+  const resolve = p => { if (p !== 'auto' && D[p]) return p; const l = (navigator.language || 'en').toLowerCase().slice(0, 2); return D[l] ? l : 'en'; };
+  window.LANG_PREF = pref;
+  window.LANG = resolve(pref);
+  window.LANGS = [['en','English'],['uk','Українська'],['es','Español'],['pt','Português'],['de','Deutsch'],['fr','Français'],['pl','Polski'],['ja','日本語']];
+  window.ARCHIVE_ALL = [...new Set(Object.values(D).map(x => x.archive))];
+  document.documentElement.lang = window.LANG;
+  window.T = (k, v = {}) => String((D[window.LANG] || D.en)[k] ?? D.en[k] ?? k).replace(/\{(\w+)\}/g, (_, n) => v[n] ?? '');
+  window.setLang = p => { try { localStorage.lang = p; } catch {} location.reload(); };
+  window.applyI18n = (root = document) => {
+    root.querySelectorAll('[data-i18n]').forEach(e => e.textContent = T(e.dataset.i18n));
+    // поруч з іконкою «+» у тексті зайвий: «+ Нова група» → «Нова група»
+    root.querySelectorAll('[data-i18n-noplus]').forEach(e => e.textContent = T(e.dataset.i18nNoplus).replace(/^\+\s*/, ''));
+    root.querySelectorAll('[data-i18n-ph]').forEach(e => e.placeholder = T(e.dataset.i18nPh));
+    root.querySelectorAll('[data-i18n-title]').forEach(e => e.title = T(e.dataset.i18nTitle));
+  };
+})();
+</script>
+<script>// Бібліотека «Здивуй мене»: любов до роботи, продуктивність, любов до життя.
+// Авторство перевірене; там, де цитату лише приписують, це позначено.
+window.BUILTIN_QUOTES = [
+  // — любов до роботи —
+  {id:'b01', en:'The only way to do great work is to love what you do.', uk:'Єдиний спосіб робити велику роботу — любити те, що робиш.', a_en:'Steve Jobs', a_uk:'Стів Джобс'},
+  {id:'b02', en:'Work is love made visible.', uk:'Праця — це любов, яку видно.', a_en:'Kahlil Gibran', a_uk:'Халіль Джебран'},
+  {id:'b03', en:'Pleasure in the job puts perfection in the work.', uk:'Задоволення від роботи робить її досконалою.', a_en:'Aristotle (attributed)', a_uk:'Арістотель (приписують)'},
+  {id:'b04', en:'Choose a job you love, and you will never have to work a day in your life.', uk:'Обери роботу до душі — і тобі не доведеться працювати жодного дня.', a_en:'Confucius (attributed)', a_uk:'Конфуцій (приписують)'},
+  {id:'b05', en:'I never did a day’s work in my life. It was all fun.', uk:'Я за все життя не працював жодного дня. Це все була розвага.', a_en:'Thomas Edison', a_uk:'Томас Едісон'},
+  {id:'b06', en:'Far and away the best prize that life offers is the chance to work hard at work worth doing.', uk:'Найкращий приз, який дає життя, — шанс наполегливо працювати над справою, що того варта.', a_en:'Theodore Roosevelt', a_uk:'Теодор Рузвельт'},
+  {id:'b07', en:'Inspiration exists, but it has to find you working.', uk:'Натхнення існує, але воно має застати тебе за роботою.', a_en:'Pablo Picasso', a_uk:'Пабло Пікассо'},
+  {id:'b08', en:'To know how to do something well is to enjoy it.', uk:'Уміти щось робити добре — означає отримувати від цього радість.', a_en:'Pearl S. Buck', a_uk:'Перл Бак'},
+  {id:'b09', en:'Nothing will work unless you do.', uk:'Ніщо не спрацює, поки не працюєш ти.', a_en:'Maya Angelou', a_uk:'Майя Анджелоу'},
+  {id:'b10', en:'Whatever you are, be a good one.', uk:'Ким би ти не був — будь добрим у цьому.', a_en:'Abraham Lincoln (attributed)', a_uk:'Авраам Лінкольн (приписують)'},
+  {id:'b11', en:'Hide not your talents. They for use were made.', uk:'Не ховай свої таланти — їх створено, щоб ними користуватися.', a_en:'Benjamin Franklin', a_uk:'Бенджамін Франклін'},
+  {id:'b12', en:'Design is not just what it looks like and feels like. Design is how it works.', uk:'Дизайн — це не лише те, як річ виглядає і відчувається. Дизайн — це те, як вона працює.', a_en:'Steve Jobs', a_uk:'Стів Джобс'},
+  {id:'b13', en:'Good design is as little design as possible.', uk:'Хороший дизайн — це якомога менше дизайну.', a_en:'Dieter Rams', a_uk:'Дітер Рамс'},
+  // — продуктивність —
+  {id:'b14', en:'We are what we repeatedly do. Excellence, then, is not an act, but a habit.', uk:'Ми — те, що робимо постійно. Отже, досконалість — не дія, а звичка.', a_en:'Will Durant', a_uk:'Вілл Дюрант'},
+  {id:'b15', en:'Start where you are. Use what you have. Do what you can.', uk:'Почни там, де ти є. Використовуй те, що маєш. Роби те, що можеш.', a_en:'Arthur Ashe', a_uk:'Артур Еш'},
+  {id:'b16', en:'You can do anything, but not everything.', uk:'Ти можеш зробити будь-що, але не все.', a_en:'David Allen', a_uk:'Девід Аллен'},
+  {id:'b17', en:'Focus is a matter of deciding what things you’re not going to do.', uk:'Фокус — це рішення про те, чого ти робити не будеш.', a_en:'John Carmack', a_uk:'Джон Кармак'},
+  {id:'b18', en:'Done is better than perfect.', uk:'Зроблене краще за ідеальне.', a_en:'Sheryl Sandberg', a_uk:'Шеріл Сендберг'},
+  {id:'b19', en:'Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away.', uk:'Досконалість досягнуто не тоді, коли нічого додати, а тоді, коли нічого забрати.', a_en:'Antoine de Saint-Exupéry', a_uk:'Антуан де Сент-Екзюпері'},
+  {id:'b20', en:'Simplicity is the ultimate sophistication.', uk:'Простота — це найвища витонченість.', a_en:'Leonardo da Vinci (attributed)', a_uk:'Леонардо да Вінчі (приписують)'},
+  {id:'b21', en:'Make it work, make it right, make it fast.', uk:'Зроби, щоб працювало. Зроби правильно. Зроби швидко.', a_en:'Kent Beck', a_uk:'Кент Бек'},
+  {id:'b22', en:'The way to get started is to quit talking and begin doing.', uk:'Щоб почати, треба перестати говорити й почати робити.', a_en:'Walt Disney (attributed)', a_uk:'Волт Дісней (приписують)'},
+  {id:'b23', en:'It’s not that I’m so smart, it’s just that I stay with problems longer.', uk:'Справа не в тому, що я такий розумний. Просто я довше залишаюся з проблемою.', a_en:'Albert Einstein (attributed)', a_uk:'Альберт Ейнштейн (приписують)'},
+  {id:'b24', en:'Almost everything will work again if you unplug it for a few minutes, including you.', uk:'Майже все знову запрацює, якщо вимкнути його на кілька хвилин. І ти теж.', a_en:'Anne Lamott', a_uk:'Енн Ламотт'},
+  {id:'b25', en:'How we spend our days is, of course, how we spend our lives.', uk:'Як ми проводимо свої дні — так ми і проживаємо своє життя.', a_en:'Annie Dillard', a_uk:'Енні Ділард'},
+  // — любов до життя —
+  {id:'b26', en:'The purpose of life is to live it, to taste experience to the utmost.', uk:'Сенс життя — прожити його, скуштувати досвід сповна.', a_en:'Eleanor Roosevelt', a_uk:'Елеонора Рузвельт'},
+  {id:'b27', en:'Life is what happens when you’re busy making other plans.', uk:'Життя — це те, що відбувається, поки ти будуєш інші плани.', a_en:'John Lennon', a_uk:'Джон Леннон'},
+  {id:'b28', en:'Enjoy the little things, for one day you may look back and realize they were the big things.', uk:'Радій дрібницям: одного дня озирнешся і зрозумієш, що вони й були головним.', a_en:'Robert Brault', a_uk:'Роберт Бро'},
+  {id:'b29', en:'Do not take life too seriously. You will never get out of it alive.', uk:'Не сприймай життя надто серйозно. Живим із нього все одно не вийти.', a_en:'Elbert Hubbard', a_uk:'Елберт Габбард'},
+  {id:'b30', en:'The best way to pay for a lovely moment is to enjoy it.', uk:'Найкраща плата за чудову мить — насолодитися нею.', a_en:'Richard Bach', a_uk:'Річард Бах'},
+  {id:'b31', en:'Happiness is not something ready made. It comes from your own actions.', uk:'Щастя не буває готовим. Воно народжується з твоїх власних дій.', a_en:'Dalai Lama', a_uk:'Далай-лама'},
+  {id:'b32', en:'Live as if you were to die tomorrow. Learn as if you were to live forever.', uk:'Живи так, ніби завтра помреш. Вчися так, ніби житимеш вічно.', a_en:'Mahatma Gandhi (attributed)', a_uk:'Магатма Ганді (приписують)'},
+  {id:'b33', en:'The world tried to catch me, but it did not succeed.', uk:'Світ ловив мене, та не спіймав.', a_en:'Hryhorii Skovoroda', a_uk:'Григорій Сковорода'},
+  {id:'b34', en:'Only to struggle is to live.', uk:'Лиш боротись — значить жить.', a_en:'Ivan Franko', a_uk:'Іван Франко'},
+  {id:'b35', en:'Wherever you go, go with all your heart.', uk:'Куди б ти не йшов — іди всім серцем.', a_en:'Confucius (attributed)', a_uk:'Конфуцій (приписують)'},
+  {id:'b36', en:'Rest is not idleness.', uk:'Відпочинок — це не лінощі.', a_en:'John Lubbock', a_uk:'Джон Леббок'},
+];
+</script>
+</head>
+<body>
+<header class="top">
+  <div class="search">
+    <!-- Untitled UI Icons · search-md (free, line) --><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 21-4.35-4.35M19 11c0 4.4183-3.5817 8-8 8s-8-3.5817-8-8 3.5817-8 8-8 8 3.5817 8 8"/></svg>
+    <input id="q" type="text" data-i18n-ph="search.ph" autocomplete="off">
+    <span id="count" class="q-count"></span>
+    <button id="qClear" class="q-clear" type="button" hidden data-i18n-title="hint.clear"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+  </div>
+  <span class="credit"><a id="liLink" href="https://www.linkedin.com/in/mike-samovarov/" target="_blank">Mike</a> from <a href="https://league.design" target="_blank">League Design</a></span>
+  <div class="actions">
+    <button id="addGroup" class="btn"><!-- Lucide · circle-plus (ISC) --><svg class="ag-ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg><span class="ag-t" data-i18n-noplus="group.add"></span></button>
+    <button id="settingsBtn" class="btn icon gear" data-i18n-title="settings"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 00.12-.61l-1.92-3.32a.49.49 0 00-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 00-.48-.41h-3.84a.47.47 0 00-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 00-.59.22L2.74 8.87a.47.47 0 00.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 00-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32a.49.49 0 00-.12-.61l-2.01-1.58zM12 15.6a3.6 3.6 0 110-7.2 3.6 3.6 0 010 7.2z"/></svg></button>
+  </div>
+</header>
+<div id="qhint" class="qhint" hidden></div>
+<section id="update" class="update" hidden></section>
+<section id="quote" class="quote" hidden><div id="qmain" class="q-main"></div><aside id="fb" class="fb" hidden></aside></section>
+<section id="favs" class="favs" hidden></section>
+<main id="board"></main>
+<div id="dock" class="dock">
+  <div class="zone fav-zone" data-act="fav"><span class="ico">★</span><span class="lbl" data-i18n="dock.fav"></span></div>
+  <div class="zone" data-act="archive"><span class="ico">🗄</span><span data-i18n="dock.archive"></span></div>
+  <div class="zone danger" data-act="delete"><span class="ico">🗑</span><span data-i18n="dock.delete"></span></div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="settings" class="overlay" hidden>
+  <div class="dlg sdlg s-tabs-dlg">
+    <!-- налаштування з вкладками зліва: Загальне · Дошка · Інструкція -->
+    <nav class="s-nav">
+      <b class="s-nav-title" data-i18n="s.title"></b>
+      <button type="button" class="s-tab on" data-tab="general"><span class="s-tab-ico"><!-- Lucide · settings-2 (ISC) --><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 17H5"/><path d="M19 7h-9"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/></svg></span><span data-i18n="s.tGeneral"></span></button><button type="button" class="s-tab" data-tab="board"><span class="s-tab-ico"><!-- Iconoir · view-columns-3 (MIT) --><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M9 3H3.6C3.26863 3 3 3.26863 3 3.6V20.4C3 20.7314 3.26863 21 3.6 21H9M9 3V21M9 3H15M9 21H15M15 3H20.4C20.7314 3 21 3.26863 21 3.6V20.4C21 20.7314 20.7314 21 20.4 21H15M15 3V21"/></svg></span><span data-i18n="s.tBoard"></span></button><button type="button" class="s-tab" data-tab="guide"><span class="s-tab-ico"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6V14M12 17h0"/></svg></span><span data-i18n="s.help"></span></button>
+    </nav>
+    <div class="s-main">
+      <button class="btn icon s-close" data-i18n-title="close">✕</button>
+      <section class="s-pane" data-pane="general"><h3 class="s-h" data-i18n="s.tGeneral"></h3>
+    <div class="s-row"><div class="s-label" data-i18n="s.lang"></div>
+      <select id="langSel" class="sel"></select></div>
+    <div class="s-row"><div class="s-label" data-i18n="s.theme"></div>
+      <div class="seg" data-set="theme"><button data-v="system"><svg class="hi" viewBox="10 14 108 98" width="14" height="13" aria-hidden="true"><clipPath id="hhL"><rect x="0" y="0" width="64" height="128"/></clipPath><path d="M67 33.5C71 27 77 22 86 22C100 22 110 33 110 48C110 66 96 84 64 104C32 84 18 66 18 48C18 33 28 22 42 22C51 22 57 27 61 33.5Q64 38.5 67 33.5Z" fill="currentColor" clip-path="url(#hhL)"/><path d="M67 33.5C71 27 77 22 86 22C100 22 110 33 110 48C110 66 96 84 64 104C32 84 18 66 18 48C18 33 28 22 42 22C51 22 57 27 61 33.5Q64 38.5 67 33.5Z" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round"/></svg><span data-i18n="s.system"></span></button><button data-v="light"><svg class="hi" viewBox="10 14 108 98" width="14" height="13" aria-hidden="true"><path d="M64 104C32 84 18 66 18 48c0-15 11-26 25-26 9 0 16 5 21 12 5-7 12-12 21-12 14 0 25 11 25 26 0 18-14 36-46 56z" fill="none" stroke="currentColor" stroke-width="11" stroke-linejoin="round"/></svg><span data-i18n="s.light"></span></button><button data-v="dark"><svg class="hi" viewBox="10 14 108 98" width="14" height="13" aria-hidden="true"><path d="M64 104C32 84 18 66 18 48c0-15 11-26 25-26 9 0 16 5 21 12 5-7 12-12 21-12 14 0 25 11 25 26 0 18-14 36-46 56z" fill="currentColor" stroke="currentColor" stroke-width="11" stroke-linejoin="round"/></svg><span data-i18n="s.dark"></span></button></div></div>
+        <div class="s-sep"></div>
+        <div class="s-fb2">
+          <div class="s-label" data-i18n="s.fb"></div>
+          <div class="s-fb2-note" data-i18n="s.fbNote"></div>
+          <div class="s-fb2-btns"><a class="btn s-rate" id="sRate" target="_blank" rel="noopener"><span class="fb-stars" aria-hidden="true"><i>★</i><i>★</i><i>★</i><i>★</i><i>★</i></span><span data-i18n="s.rateBtn"></span></a><a class="btn" id="sSurvey" target="_blank" rel="noopener"><!-- Lucide · lightbulb (ISC) --><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5"/><path d="M9 18h6"/><path d="M10 22h4"/></svg><span data-i18n="s.survey"></span></a></div>
+        </div>
+        <div class="s-sep"></div>
+        <div class="s-about">
+          <div class="s-about-txt"><div class="s-ver">♥ Work-Love-Balance <span id="sVer"></span></div><div data-i18n="s.foot"></div></div>
+          <a class="btn s-site-btn" href="https://landing-production-80543e03.up.railway.app" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span data-i18n="s.site"></span></a>
+        </div>
+      </section>
+      <section class="s-pane" data-pane="board" hidden>
+        <div class="s-view" id="sBoardMain"><h3 class="s-h" data-i18n="s.tBoard"></h3>
+    <div class="s-row s-row-ico"><span class="s-anim-wrap" aria-hidden="true"><svg viewBox="0 0 52 40" width="52" height="40">
+<rect class="aw-other" x="27" y="4" width="18" height="40" rx="3"/>
+<rect class="aw-main" x="5" y="4" width="18" height="40" rx="3"/>
+<g class="aw-r"><rect x="9" y="9" width="10" height="2.4" rx="1.2"/><rect x="9" y="14" width="8" height="2.4" rx="1.2"/><rect x="9" y="19" width="10" height="2.4" rx="1.2"/><rect x="9" y="24" width="7" height="2.4" rx="1.2"/></g>
+<g class="aw-r aw-fly aw-f1"><rect x="9" y="29" width="9" height="2.4" rx="1.2"/></g><g class="aw-r aw-fly aw-f2"><rect x="9" y="34" width="10" height="2.4" rx="1.2"/></g><g class="aw-r aw-fly aw-f3"><rect x="9" y="39" width="8" height="2.4" rx="1.2"/></g>
+</svg></span><div class="s-row-txt"><div class="s-label" data-i18n="s.wrap"></div><div class="muted s-note" data-i18n="s.wrapNote"></div></div>
+      <label class="switch"><input type="checkbox" id="wrapOn"><span></span></label></div>
+        <div class="s-sep"></div>
+        <h4 class="s-h4" data-i18n="s.quote"></h4>
+    <div class="s-row"><div><div class="s-label" data-i18n="s.quote"></div><div class="muted s-note" data-i18n="s.quoteOn"></div></div>
+      <label class="switch"><input type="checkbox" id="qOn"><span></span></label></div>
+    <div class="s-modes" id="qModes">
+      <label class="s-mode"><input type="radio" name="qMode" value="surprise"><span><b data-i18n="s.surprise"></b><span class="muted" data-i18n="s.surpriseNote"></span></span></label>
+      <label class="s-mode"><input type="radio" name="qMode" value="mine"><span><b data-i18n="s.mine"></b><span class="muted" data-i18n="s.mineNote"></span>
+        <button type="button" class="btn s-lib" data-i18n="s.openLib"></button></span></label>
+    </div>
+        </div>
+        <!-- бібліотека цитат: внутрішнє вікно розділу «Дошка» з кнопкою «Назад» -->
+        <div class="s-view" id="qSub" hidden>
+          <div class="s-subhead"><button type="button" class="btn s-back"><span aria-hidden="true">←</span> <span data-i18n="back"></span></button></div>
+          <h3 class="s-h"><span data-i18n="q.libTitle"></span> <span id="qcount" class="muted"></span></h3>
+          <form id="qform">
+            <textarea id="qtext" rows="2" data-i18n-ph="q.ph"></textarea>
+            <div class="q-row"><span class="muted" data-i18n="q.hint"></span>
+              <span><button type="submit" class="btn primary q-submit" data-i18n="q.add"></button></span></div>
+          </form>
+          <div id="qlist"></div>
+        </div>
+      </section>
+      <section class="s-pane s-pane-guide" data-pane="guide" hidden>
+        
+      </section>
+    </div>
+  </div>
+</div>
+<div id="dialog" class="overlay" hidden><div class="dlg"><div class="msg"></div><div class="row"><button class="btn cancel" data-i18n="cancel"></button><button class="btn ok" data-i18n="delete"></button></div></div></div>
+<div id="empty" class="empty" hidden></div>
+<script>applyI18n();
+const ARCHIVE = T('archive');
+const ARCHIVE_NAMES = window.ARCHIVE_ALL || ['Архів', 'Archive'];
+const $ = s => document.querySelector(s);
+const board = $('#board'), q = $('#q');
+let groups = [], archive = null, defaultParent = '1', sel = 0, visible = [];
+const HELP = {id: '__help', title: T('help'), url: 'help.html', isHelp: true};
+const HELP_ICON = 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='#2383e2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'><path d='M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zm0 0A2 2 0 006 22h13'/><path d='M9 8h6M9 12h4'/></svg>`);
+let helpHidden = false, archiveOpen = false, colOrder = [], seen = new Set(), favs = [], linkById = new Map();
+try { archiveOpen = localStorage.archiveOpen === '1'; } catch {}
+
+/* ---------- theme ---------- */
+const media = matchMedia('(prefers-color-scheme: dark)');
+function applyTheme(t){
+  const mode = t === 'system' ? (media.matches ? 'dark' : 'light') : t;
+  document.documentElement.dataset.theme = mode;
+}
+let theme = 'system'; try { theme = localStorage.theme || 'system'; } catch {}
+applyTheme(theme);
+chrome.storage.sync.get('theme', r => { if (r.theme) { theme = r.theme; try{localStorage.theme = theme;}catch{} applyTheme(theme); }});
+media.addEventListener('change', () => applyTheme(theme));
+
+/* ---------- data ---------- */
+const fav = (url, size = 32) => (window.FAVICON ? FAVICON(url) :
+  `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(url)}&size=${size}`);
+const host = u => { try { return new URL(u).hostname.replace(/^www\./,''); } catch { return ''; } };
+const shortUrl = u => { try { const x = new URL(u); let p = (x.hostname.replace(/^www\./,'') + x.pathname).replace(/\/$/,'');
+  return p.length > 70 ? p.slice(0, 67) + '…' : p; } catch { return u; } };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);
+const flatten = (n, out = []) => { for (const c of n.children || []) c.url ? out.push(c) : flatten(c, out); return out; };
+
+async function load(){
+  const [top] = await chrome.bookmarks.getTree();
+  const roots = top.children;              // Bookmarks bar, Other bookmarks, Мобільні
+  defaultParent = roots[0]?.id || '1';
+  archive = null; groups = [];
+  const walk = (node, path, isRoot) => {
+    if (!node.url && ARCHIVE_NAMES.includes(node.title) && !isRoot && !archive){ archive = {id: node.id, title: node.title, parentId: node.parentId, links: flatten(node), isArchive: true}; return; }
+    const links = (node.children || []).filter(c => c.url);
+    const subs = (node.children || []).filter(c => !c.url);
+    const empty = !links.length && !subs.length;
+    if (links.length || (empty && !isRoot))
+      groups.push({id: node.id, title: node.title || T('untitled'), path, links, isRoot, parentId: node.parentId});
+    for (const s of subs) walk(s, path ? `${path} / ${node.title}` : node.title, false);
+  };
+  for (const r of roots) walk(r, '', true);
+  const st = await chrome.storage.local.get(['colOrder', 'seen', 'favs', 'helpHidden']);
+  helpHidden = !!st.helpHidden;
+  colOrder = st.colOrder || [];
+  const allLinks = flatten(top);
+  linkById = new Map(allLinks.map(l => [l.id, l]));
+  // «Не розібрані»: усе, чого розширення ще не бачило. Перший запуск — усе вважаємо розібраним.
+  if (!st.seen){ seen = new Set(allLinks.map(l => l.id)); chrome.storage.local.set({seen: [...seen]}); }
+  else seen = new Set(st.seen.filter(id => linkById.has(id)));
+  favs = (st.favs || []).filter(id => linkById.has(id));
+  const unsorted = allLinks.filter(l => !seen.has(l.id));
+  if (unsorted.length){
+    const u = new Set(unsorted.map(l => l.id));
+    for (const g of groups) g.links = g.links.filter(l => !u.has(l.id));
+    if (archive) archive.links = archive.links.filter(l => !u.has(l.id));
+  }
+  const pos = id => { const i = colOrder.indexOf(id); return i < 0 ? 1e6 : i; };
+  groups = groups.map((g, i) => [g, i]).sort((a, b) => (pos(a[0].id) - pos(b[0].id)) || (a[1] - b[1])).map(x => x[0]);
+  groups = groups.filter(g => g.links.length || !g.isRoot);
+  
+  if (unsorted.length) groups.unshift({id: '__unsorted', title: T('unsorted'), links: unsorted, isUnsorted: true});
+  render();
+}
+function markSeen(...ids){
+  ids.forEach(id => seen.add(id));
+  return chrome.storage.local.set({seen: [...seen]});
+}
+function isFavd(l){ return l.isHelp ? !helpHidden : favs.includes(l.id); }
+function showDock(l){
+  $('#dock').classList.add('show');
+  const fz = $('#dock .fav-zone'), f = isFavd(l);
+  fz.querySelector('.ico').textContent = f ? '☆' : '★';
+  fz.querySelector('.lbl').textContent = f ? T('dock.unfav') : T('dock.fav');
+}
+function setHelp(hidden){
+  helpHidden = hidden; chrome.storage.local.set({helpHidden: hidden}); load();
+  toast(hidden ? T('toast.helpArchived') : T('toast.helpBack'));
+}
+function setFavs(list){ favs = list; return chrome.storage.local.set({favs}).then(render); }
+function toggleFav(l){
+  if (l.isHelp) return setHelp(!helpHidden);
+  if (favs.includes(l.id)) { setFavs(favs.filter(x => x !== l.id)); toast(T('toast.favRemoved')); }
+  else { markSeen(l.id); setFavs([...favs, l.id]); toast(T('toast.favAdded', {t: esc(l.title || host(l.url))})); }
+}
+async function ensureArchive(){
+  if (archive?.id) return archive.id;
+  const f = await chrome.bookmarks.create({parentId: defaultParent, title: ARCHIVE});
+  return f.id;
+}
+
+/* ---------- render ---------- */
+function hl(text, terms){
+  let s = esc(text);
+  for (const t of terms) s = s.replace(new RegExp(esc(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'gi'), m => `<mark>${m}</mark>`);
+  return s;
+}
+function linkEl(l, terms, inArchive){
+  const a = document.createElement('a');
+  a.className = 'link'; a.href = l.url; a.draggable = true; a.dataset.id = l.id; a.dataset.index = l.index; a.dataset.parent = l.parentId; a.title = (l.title ? l.title + '\n' : '') + shortUrl(l.url);
+  a.innerHTML = `<img src="${l.isHelp ? HELP_ICON : fav(l.url)}" alt=""><span class="t">${hl(l.title || host(l.url), terms)}</span>
+    ${favs.includes(l.id) ? `<span class="star" title="${T('inFavs')}">★</span>` : ''}`;
+  a.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(e, l, a, inArchive); });
+  a.addEventListener('click', e => { if (a.classList.contains('editing')) e.preventDefault(); });
+  a.addEventListener('dragstart', e => { e.dataTransfer.setData('text/id', l.id); a.classList.add('dragging'); dragging = l; $('#dock').classList.add('show');
+    showDock(l);
+    const bar = $('#favs'); bar.classList.add('target'); if (!q.value.trim()) bar.hidden = false; });
+  a.addEventListener('dragend', () => { a.classList.remove('dragging'); dragging = null; $('#dock').classList.remove('show');
+    const bar = $('#favs'); bar.classList.remove('target', 'drop'); favLine.remove(); if (!favs.length && helpHidden) bar.hidden = true; });
+  return a;
+}
+let appearId = null;
+function render(){
+  const terms = q.value.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const match = l => terms.every(t => (l.title + ' ' + l.url).toLowerCase().includes(t));
+  board.innerHTML = ''; visible = [];
+  let total = 0;
+  renderFavs(terms.length > 0);
+  syncP2();
+  const all = archive ? [...groups, archive] : groups;
+  for (const g of all){
+    const links = g.links.filter(match);
+    if (terms.length && !links.length) continue;
+    total += links.length;
+    const collapsed = g.isArchive && !archiveOpen && !terms.length;
+    const col = document.createElement('section');
+    col.className = 'col' + (g.isArchive ? ' archive' : '') + (g.isUnsorted ? ' unsorted' : '') + (collapsed ? ' collapsed' : '');
+    col.dataset.id = g.id;
+    if (appearId === g.id){ col.classList.add('col-in'); appearId = null;   // повернення після «Повернути»
+      col.addEventListener('animationend', () => col.classList.remove('col-in'), {once: true}); }
+    if (collapsed){
+      col.innerHTML = `<button class="arch-pill" title="${T('arch.expand')}"><span>🗄</span><span class="v">${esc(g.title)}</span><span class="col-count">${g.links.length}</span></button>`;
+      col.querySelector('button').onclick = () => setArchive(true);
+      wireDrop(col, g); board.appendChild(col); continue;
+    }
+    col.innerHTML = `<div class="col-head" ${g.isArchive || g.isUnsorted ? '' : 'draggable="true"'} title="${esc(g.path ? g.path + ' / ' + g.title : g.title)}">
+      ${g.isArchive ? '<span>🗄</span>' : g.isUnsorted ? '<span class="dot"></span>' : ''}
+      <span class="col-title">${esc(g.title)}</span>
+      <span class="col-count">${links.length}</span>
+      ${g.isArchive ? `<button class="col-btn" title="${T('arch.collapse')}">‹</button>` : g.isUnsorted ? `<button class="col-btn ok-all" title="${T('unsorted.okAllTitle')}">${T('unsorted.okAll')}</button>` : g.isRoot ? '' : `<button class="col-btn col-del" title="${T('group.delete')}">✕</button>`}</div>`;
+    // довга група розкладається вбік у стільки стовпчиків, скільки треба, щоб уміститись по висоті
+    const two = colWrap && !g.isUnsorted && links.length > fitRows;
+    const box = two ? col.appendChild(Object.assign(document.createElement('div'), {className: 'links'})) : col;
+    if (two){ const n = Math.ceil(links.length / fitRows); col.classList.add('two'); col.style.setProperty('--n', n); box.style.height = Math.ceil(links.length / n) * 32 + 'px'; }
+    for (const l of links){ const a = linkEl(l, terms, g.isArchive); box.appendChild(a); visible.push(a); }
+    if (!links.length) col.insertAdjacentHTML('beforeend', `<div class="col-empty">${g.isArchive ? T('empty.archive') : T('empty.col')}</div>`);
+    if (g.isArchive) col.querySelector('.col-btn').onclick = () => setArchive(false);
+    if (g.isUnsorted){
+      col.querySelector('.ok-all').onclick = () => markSeen(...g.links.map(l => l.id)).then(load);
+      board.appendChild(col); continue;
+    }
+    wireDrop(col, g); if (!g.isArchive && !g.isRoot) wireGroup(col, g);
+    if (!g.isArchive) wireColDrag(col, g);
+    board.appendChild(col);
+  }
+  if (!archive && !terms.length){
+    const col = document.createElement('section');
+    col.className = 'col archive collapsed';
+    col.innerHTML = `<button class="arch-pill" title="${T('arch.create')}"><span>🗄</span><span class="v">${ARCHIVE}</span><span class="col-count">0</span></button>`;
+    wireDrop(col, null); board.appendChild(col);
+  }
+  $('#count').textContent = terms.length ? `(${total})` : '';
+  placeCount();
+  const hint = $('#qhint'); hint.hidden = !terms.length || !total;
+  if (!hint.hidden && !hint.innerHTML){
+    const mod = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl';
+    hint.innerHTML = `<span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> ${T('hint.move')}</span><span><kbd>Enter</kbd> ${T('hint.open')}</span><span><kbd>${mod}</kbd><kbd>Enter</kbd> ${T('hint.tab')}</span><span><kbd>Esc</kbd> ${T('hint.clear')}</span>`;
+  }
+  sel = 0; markSel();
+  $('#empty').hidden = !(terms.length && !total);
+  $('#empty').textContent = T('nothing');
+}
+const FB_EL = document.getElementById('fb');
+function renderFavs(searching){
+  const bar = $('#favs');
+  const list = favs.map(id => linkById.get(id)).filter(Boolean);
+  bar.hidden = searching || (!list.length && helpHidden && !bar.classList.contains('target'));
+  if (FB_EL.parentElement === bar) FB_EL.remove();   // відгук (варіант А) не знищуємо разом з улюбленими
+  bar.innerHTML = '';
+  if (!helpHidden){
+    const h = document.createElement('a');
+    h.className = 'fav help-tile'; h.href = 'help.html'; h.title = T('help.tileTitle');
+    h.innerHTML = `<span class="fav-ico"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5V5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zm0 0A2 2 0 006 22h13"/><path d="M9 8h6M9 12h4"/></svg></span><span class="fav-t">${T('help')}</span>`;
+    h.draggable = true;
+    h.addEventListener('contextmenu', e => { e.preventDefault(); openHelpMenu(e); });
+    h.addEventListener('dragstart', e => { e.dataTransfer.setData('text/id', HELP.id); h.classList.add('dragging'); dragging = HELP; showDock(HELP); });
+    h.addEventListener('dragend', () => { h.classList.remove('dragging'); dragging = null; $('#dock').classList.remove('show'); });
+    bar.appendChild(h);
+  }
+  if (!list.length) bar.insertAdjacentHTML('beforeend', `<div class="favs-hint">${T('favs.hint')}</div>`);
+  for (const l of list){
+    const a = document.createElement('a');
+    a.className = 'fav'; a.href = l.url; a.draggable = true; a.dataset.id = l.id; a.title = (l.title ? l.title + '\n' : '') + shortUrl(l.url);
+    a.innerHTML = `<span class="fav-ico"><img src="${fav(l.url, 64)}" alt=""></span><span class="fav-t">${esc(l.title || host(l.url))}</span>`;
+    a.addEventListener('contextmenu', e => { e.preventDefault(); openMenu(e, l, a, false, true); });
+    a.addEventListener('dragstart', e => { e.dataTransfer.setData('text/fav', l.id); a.classList.add('dragging'); });
+    a.addEventListener('dragend', () => a.classList.remove('dragging'));
+    bar.appendChild(a);
+  }
+  if (!qOn) bar.appendChild(FB_EL);
+}
+function openHelpMenu(e){
+  menu.innerHTML = `<button data-a="open">${T('menu.openHelp')}</button><button data-a="hide">${T('menu.helpArchive')}</button>`;
+  menu.hidden = false;
+  menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px';
+  menu.onclick = ev => {
+    const act = ev.target.closest('button')?.dataset.a; if (!act) return;
+    menu.hidden = true;
+    if (act === 'open') __simNav('help.html');
+    if (act === 'hide') setHelp(true);
+  };
+}
+const favLine = document.createElement('div'); favLine.className = 'fav-line';
+{
+  const bar = $('#favs');
+  const ok = e => e.dataTransfer.types.includes('text/id') || e.dataTransfer.types.includes('text/fav');
+  bar.addEventListener('dragover', e => {
+    if (!ok(e)) return; e.preventDefault(); bar.classList.add('drop');
+    const tiles = [...bar.querySelectorAll('.fav:not(.dragging)')];
+    const before = tiles.find(t => e.clientX < t.getBoundingClientRect().left + t.offsetWidth / 2) || null;
+    if (favLine.nextSibling !== before || favLine.parentNode !== bar) bar.insertBefore(favLine, before);
+  });
+  bar.addEventListener('dragleave', e => { if (!bar.contains(e.relatedTarget)) { bar.classList.remove('drop'); favLine.remove(); } });
+  bar.addEventListener('drop', e => {
+    if (!ok(e)) return; e.preventDefault(); e.stopPropagation(); bar.classList.remove('drop');
+    const id = e.dataTransfer.getData('text/fav') || e.dataTransfer.getData('text/id');
+    if (id === HELP.id){ favLine.remove(); if (helpHidden) setHelp(false); return; }
+    const order = [...bar.children].filter(n => n === favLine || n.classList.contains('fav'))
+      .map(n => n === favLine ? '__line' : n.dataset.id).filter(x => x !== id);
+    favLine.remove();
+    const i = order.indexOf('__line'); order.splice(i < 0 ? order.length : i, i < 0 ? 0 : 1, id);
+    markSeen(id); setFavs(order);
+  });
+}
+function setArchive(v){ archiveOpen = v; try{localStorage.archiveOpen = v ? '1' : '0';}catch{} render(); }
+function markSel(){
+  visible.forEach((a,i) => a.classList.toggle('sel', !!q.value.trim() && i === sel));
+  if (q.value.trim()) visible[sel]?.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+
+/* ---------- drag dock: Архів / Видалити ---------- */
+let dragging = null;
+document.querySelectorAll('#dock .zone').forEach(z => {
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('over'); });
+  z.addEventListener('dragleave', () => z.classList.remove('over'));
+  z.addEventListener('drop', e => {
+    e.preventDefault(); e.stopPropagation(); z.classList.remove('over');
+    const l = dragging; $('#dock').classList.remove('show'); if (!l) return;
+    if (l.isHelp){ setHelp(z.dataset.act !== 'fav' ? true : !helpHidden); return; }
+    if (z.dataset.act === 'fav') toggleFav(l);
+    else z.dataset.act === 'delete' ? removeLink(l) : toArchive(l);
+  });
+});
+
+/* ---------- actions ---------- */
+let toastTimer;
+let toastTick;
+function toast(html, undo, ms = 6000){
+  const t = $('#toast');
+  const ring = ms > 6000 ? `<span class="t-ring" style="--ms:${ms}ms"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="12.5"/><circle class="t-arc" cx="14" cy="14" r="12.5" pathLength="100"/></svg><span class="t-sec"></span></span>` : '';
+  t.innerHTML = `<span class="t-msg">${html}</span>` + (undo ? ` <button class="btn">${T('undo')}${ring}</button>` : '');
+  t.hidden = false;
+  if (undo) t.querySelector('button').onclick = async () => { clearTimeout(toastTimer); clearInterval(toastTick); t.hidden = true; await undo(); };
+  clearTimeout(toastTimer); clearInterval(toastTick);
+  toastTimer = setTimeout(() => { t.hidden = true; clearInterval(toastTick); }, ms);
+  // довгий тост (видалення групи) — показуємо зворотний відлік на кнопці
+  const sec = t.querySelector('.t-sec');
+  if (sec && ms > 6000){ const end = Date.now() + ms;
+    const upd = () => { sec.textContent = Math.max(0, Math.ceil((end - Date.now()) / 1000)); };
+    upd(); toastTick = setInterval(upd, 250); }
+}
+async function removeLink(l){
+  const backup = {parentId: l.parentId, index: l.index, title: l.title, url: l.url};
+  await chrome.bookmarks.remove(l.id);
+  const wasFav = favs.indexOf(l.id);
+  toast(T('toast.deleted', {t: esc(l.title || host(l.url))}), async () => {
+    const n = await chrome.bookmarks.create(backup); await markSeen(n.id);
+    if (wasFav >= 0){ const f = [...favs]; f.splice(wasFav, 0, n.id); setFavs(f); }
+  });
+}
+async function toArchive(l){
+  const from = {parentId: l.parentId, index: l.index};
+  await markSeen(l.id);
+  await chrome.bookmarks.move(l.id, {parentId: await ensureArchive()});
+  toast(T('toast.archived', {t: esc(l.title || host(l.url))}), () => chrome.bookmarks.move(l.id, from));
+}
+const line = document.createElement('div'); line.className = 'drop-line';
+const isLink = e => e.dataTransfer.types.includes('text/id');
+function dropTarget(col, y, x){
+  let items = [...col.querySelectorAll('.link:not(.dragging)')];
+  if (col.classList.contains('two') && x != null){
+    const same = items.filter(a => { const r = a.getBoundingClientRect(); return x >= r.left - 12 && x <= r.right + 12; });
+    if (same.length) items = same;
+  }
+  return items.find(a => y < a.getBoundingClientRect().top + a.offsetHeight / 2) || null;
+}
+function wireDrop(col, g){
+  col.addEventListener('dragover', e => {
+    if (!isLink(e)) return;
+    e.preventDefault(); col.classList.add('drop');
+    if (col.classList.contains('collapsed')) return;
+    const after = dropTarget(col, e.clientY, e.clientX);
+    const box = col.querySelector('.links') || col;
+    if (after) { if (line.nextSibling !== after) after.parentNode.insertBefore(line, after); }
+    else {
+      const last = [...col.querySelectorAll('.link')].pop();
+      const ref = last ? last.nextSibling : null;
+      if (line.parentNode !== box || line.nextSibling !== ref) box.insertBefore(line, ref);
+    }
+  });
+  col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) { col.classList.remove('drop'); line.remove(); } });
+  col.addEventListener('drop', async e => {
+    if (!isLink(e)) return;
+    e.preventDefault(); col.classList.remove('drop');
+    const after = col.contains(line) ? line.nextElementSibling : null;
+    line.remove();
+    const id = e.dataTransfer.getData('text/id'); if (!id) return;
+    if (id === HELP.id){ if (!g || g.isArchive) setHelp(true); return; }
+    const parentId = g && g.id ? g.id : await ensureArchive();
+    const dest = {parentId};
+    await markSeen(id);
+    if (after && after.classList.contains('link') && after.dataset.parent === parentId) dest.index = +after.dataset.index;
+    await chrome.bookmarks.move(id, dest);
+  });
+}
+document.addEventListener('dragend', () => { line.remove(); colLine.remove(); document.querySelectorAll('.drop').forEach(c => c.classList.remove('drop')); });
+
+/* ---------- column reorder ---------- */
+const colLine = document.createElement('div'); colLine.className = 'col-line';
+const isCol = e => e.dataTransfer.types.includes('text/col');
+function wireColDrag(col, g){
+  const head = col.querySelector('.col-head');
+  head.addEventListener('dragstart', e => {
+    if (head.querySelector('[contenteditable=true]')) { e.preventDefault(); return; }
+    e.dataTransfer.setData('text/col', g.id); e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setDragImage(col, 20, 16);
+    setTimeout(() => col.classList.add('col-dragging'));
+  });
+  head.addEventListener('dragend', () => col.classList.remove('col-dragging'));
+}
+function colTarget(x){
+  const cols = [...board.querySelectorAll('.col:not(.archive):not(.col-dragging)')];
+  return cols.find(c => x < c.getBoundingClientRect().left + c.offsetWidth / 2) || board.querySelector('.col.archive');
+}
+board.addEventListener('dragover', e => {
+  if (!isCol(e)) return;
+  e.preventDefault();
+  const before = colTarget(e.clientX);
+  if (colLine.nextSibling !== before || colLine.parentNode !== board) board.insertBefore(colLine, before);
+});
+board.addEventListener('drop', async e => {
+  if (!isCol(e)) return;
+  e.preventDefault();
+  const id = e.dataTransfer.getData('text/col');
+  const ids = [...board.children].filter(n => n === colLine || (n.classList.contains('col') && !n.classList.contains('archive')))
+    .map(n => n === colLine ? '__line' : n.dataset.id).filter(x => x !== id);
+  colLine.remove();
+  ids.splice(Math.max(0, ids.indexOf('__line')), 1, id);
+  const shown = new Set(ids);
+  colOrder = [...ids, ...groups.map(g => g.id).filter(x => !shown.has(x))];
+  await chrome.storage.local.set({colOrder});
+  load();
+});
+
+/* ---------- context menu & rename ---------- */
+const menu = document.createElement('div'); menu.className = 'menu'; menu.hidden = true; document.body.appendChild(menu);
+// під контекстним меню — той самий розмитий фон, що й під попапами (кліки проходять крізь нього)
+const menuScrim = document.createElement('div'); menuScrim.className = 'menu-scrim'; menuScrim.hidden = true; document.body.appendChild(menuScrim);
+new MutationObserver(() => { menuScrim.hidden = menu.hidden; }).observe(menu, {attributes: true, attributeFilter: ['hidden']});
+function openMenu(e, l, a, inArchive, isFavTile){
+  if (l.isHelp){
+    menu.innerHTML = `<button data-a="open">${T('menu.openHelp')}</button><button data-a="fav">${T('menu.fav')}</button>`;
+    menu.hidden = false; menu.style.left = e.clientX + 'px'; menu.style.top = e.clientY + 'px';
+    menu.onclick = ev => { const act = ev.target.closest('button')?.dataset.a; if (!act) return; menu.hidden = true;
+      if (act === 'open') __simNav('help.html'); if (act === 'fav') setHelp(false); };
+    return;
+  }
+  const isFav = favs.includes(l.id), isNew = !seen.has(l.id);
+  menu.innerHTML = `<button data-a="fav">${isFav ? T('menu.unfav') : T('menu.fav')}</button>
+    ${isNew ? `<button data-a="seen">${T('menu.seen')}</button>` : ''}
+    ${isFavTile ? '' : `<button data-a="rename">${T('menu.rename')}</button>`}
+    <button data-a="tab">${T('menu.tab')}</button>
+    <div class="sep"></div>
+    ${inArchive ? '' : `<button data-a="archive">${T('menu.archive')}</button>`}
+    <button data-a="delete" class="danger">${T('menu.delete')}</button>`;
+  menu.hidden = false;
+  const r = menu.getBoundingClientRect();
+  menu.style.left = Math.min(e.clientX, innerWidth - r.width - 8) + 'px';
+  menu.style.top = Math.min(e.clientY, innerHeight - r.height - 8) + 'px';
+  menu.onclick = ev => {
+    const act = ev.target.closest('button')?.dataset.a; if (!act) return;
+    menu.hidden = true;
+    if (act === 'fav') toggleFav(l);
+    if (act === 'seen') markSeen(l.id).then(load);
+    if (act === 'rename') renameLink(l, a);
+    if (act === 'tab') __simNav(l.url, '_blank');
+    if (act === 'archive') toArchive(l);
+    if (act === 'delete') removeLink(l);
+  };
+}
+document.addEventListener('mousedown', e => { if (!menu.contains(e.target)) menu.hidden = true; });
+addEventListener('blur', () => menu.hidden = true);
+function renameLink(l, a){
+  const t = a.querySelector('.t');
+  a.classList.add('editing'); a.draggable = false;
+  t.textContent = l.title; t.contentEditable = true; t.focus();
+  document.getSelection().selectAllChildren(t);
+  let done = false;
+  const finish = save => {
+    if (done) return; done = true;
+    t.contentEditable = false; a.classList.remove('editing'); a.draggable = true;
+    const v = t.textContent.trim();
+    if (save && v && v !== l.title) markSeen(l.id).then(() => chrome.bookmarks.update(l.id, {title: v})); else render();
+  };
+  t.addEventListener('blur', () => finish(true));
+  t.addEventListener('keydown', ev => {
+    if (ev.key === 'Enter'){ ev.preventDefault(); finish(true); }
+    if (ev.key === 'Escape'){ ev.preventDefault(); finish(false); }
+  });
+}
+
+function wireGroup(col, g){
+  const title = col.querySelector('.col-title');
+  title.title = T('rename.hint');
+  title.addEventListener('dblclick', () => {
+    title.contentEditable = true; title.focus(); document.getSelection().selectAllChildren(title);
+    col.querySelector('.col-head').draggable = false;
+  });
+  const save = () => {
+    if (title.contentEditable !== 'true') return;
+    title.contentEditable = false; col.querySelector('.col-head').draggable = true;
+    const t = title.textContent.trim();
+    if (t && t !== g.title) chrome.bookmarks.update(g.id, {title: t}); else title.textContent = g.title;
+  };
+  title.addEventListener('blur', save);
+  title.addEventListener('keydown', e => {
+    if (e.key === 'Enter'){ e.preventDefault(); title.blur(); }
+    if (e.key === 'Escape'){ title.textContent = g.title; title.contentEditable = false; }
+  });
+  col.querySelector('.col-del').onclick = () => confirmBox(
+    `${GROUP_DEL_ANIM}<div class="d-title">${T('group.delConfirm', {t: esc(g.title)})}</div><div class="d-note">${T('group.delNote', {a: esc(archive?.title || ARCHIVE)})}</div>`,
+    async () => {
+      // колонка складається: стискається по ширині й тане, сусіди плавно під'їжджають
+      col.classList.remove('col-in'); col.classList.add('col-out'); await new Promise(r => setTimeout(r, 700));
+      const arc = await ensureArchive();
+      const [node] = await chrome.bookmarks.getSubTree(g.id);
+      const kids = (node.children || []).map(c => c.id);
+      for (const c of node.children || []) await chrome.bookmarks.move(c.id, c.url ? {parentId: arc} : {parentId: g.parentId});
+      await chrome.bookmarks.remove(g.id);
+      // 10 с на скасування: відтворюємо папку на тому ж місці й повертаємо вміст у тому ж порядку
+      toast(T('toast.groupDel', {t: esc(g.title), a: '<span class="t-arch">🗄</span>' + esc(archive?.title || ARCHIVE)}), async () => {
+        appearId = null;
+        const f = await chrome.bookmarks.create({parentId: node.parentId, index: node.index, title: node.title});
+        appearId = f.id;
+        // стовпчик повертається на своє місце в ручному порядку колонок
+        const i = colOrder.indexOf(g.id); if (i >= 0){ colOrder[i] = f.id; await chrome.storage.local.set({colOrder}); }
+        for (const id of kids){ try { await chrome.bookmarks.move(id, {parentId: f.id}); } catch {} }
+      }, 10000);
+    }, '🗑 ' + T('delete'));
+}
+// анімація «закладки летять в архів» над заголовком попапу видалення групи (шафа 🗄 з трьома шухлядами)
+const GROUP_DEL_ANIM = '<svg class="anim" viewBox="0 -17 356 146" role="img" aria-label="Закладки з групи переїжджають в архів"><g class="a-col"><rect class="a-col-card" x="40" y="10" width="110" height="92" rx="7"/><rect class="a-hdr" x="52" y="20" width="46" height="6" rx="3" opacity=".7"/><g class="a-lines"><rect class="a-line" x="70" y="38" width="62" height="5" rx="2.5"/><rect class="a-line" x="70" y="54" width="48" height="5" rx="2.5"/><rect class="a-line" x="70" y="70" width="56" height="5" rx="2.5"/><rect class="a-line" x="70" y="86" width="40" height="5" rx="2.5"/></g></g><g class="a-icons"><g class="a-fly"><rect x="52" y="34" width="12" height="12" rx="3" fill="#0b6e99"/></g><g class="a-fly"><rect x="52" y="50" width="12" height="12" rx="3" fill="#d9730d"/></g><g class="a-fly"><rect x="52" y="66" width="12" height="12" rx="3" fill="#0f7b6c"/></g><g class="a-fly"><rect x="52" y="82" width="12" height="12" rx="3" fill="#6940a5"/></g></g><g transform="translate(266 26)"><g class="a-arch"><rect class="a-box" x="1" y="1" width="34" height="58" rx="3"/><path class="a-box" d="M1 20.3 h34 M1 39.7 h34"/><rect class="a-box" x="14" y="28.8" width="8" height="2.5" rx="1"/><rect class="a-box" x="14" y="48.2" width="8" height="2.5" rx="1"/><g class="a-drawer"><rect class="a-box a-drawer-f" x="1" y="1" width="34" height="19.3" rx="3"/><rect class="a-box" x="14" y="9.4" width="8" height="2.5" rx="1"/></g></g></g></svg>';
+function confirmBox(html, ok, okLabel){
+  const d = $('#dialog'), b = d.querySelector('.ok');
+  d.querySelector('.msg').innerHTML = html; d.hidden = false;
+  // за замовчуванням червона «Видалити»; з okLabel — головна кнопка в інверсії (для групи: «🗑 Видалити»)
+  b.textContent = okLabel || T('delete'); b.classList.toggle('neutral', !!okLabel);
+  b.onclick = () => { d.hidden = true; ok(); };
+  d.querySelector('.cancel').onclick = () => d.hidden = true;
+  // клік по вільному простору навколо вікна або Esc — скасувати
+  d.onclick = e => { if (e.target === d) d.hidden = true; };
+}
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#dialog').hidden) $('#dialog').hidden = true; });
+$('#addGroup').onclick = async () => {
+  const f = await chrome.bookmarks.create({parentId: defaultParent, title: T('group.new')});
+  setTimeout(() => {
+    const t = board.querySelector(`.col[data-id="${f.id}"] .col-title`);
+    if (t){ t.scrollIntoView({inline:'center'}); t.dispatchEvent(new MouseEvent('dblclick')); }
+  }, 150);
+};
+
+/* ---------- search & keys ---------- */
+// набір у пошуку вимикає анімацію зсуву (спершу, до перемальовки), щоб результати не сіпались на кожен символ
+q.addEventListener('input', () => document.documentElement.classList.remove('kbnav'));
+q.addEventListener('input', render);
+q.addEventListener('keydown', e => {
+  // плавний зсув виділення — лише коли ходимо стрілками, не під час набору
+  if (/^Arrow/.test(e.key)) document.documentElement.classList.add('kbnav');
+  if (e.key === 'ArrowDown'){ e.preventDefault(); sel = Math.min(sel + 1, visible.length - 1); markSel(); }
+  if (e.key === 'ArrowUp'){ e.preventDefault(); sel = Math.max(sel - 1, 0); markSel(); }
+  // ← → — між колонками: беремо найближче за висотою посилання в сусідній колонці
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && q.value.trim() && visible.length && !e.altKey && !e.metaKey && !e.ctrlKey && !e.shiftKey){
+    e.preventDefault();
+    const cur = visible[sel], col = cur?.closest('.col'); if (!col) return;
+    const cols = [...board.querySelectorAll('.col')].filter(c => visible.some(a => c.contains(a)));
+    const ci = cols.indexOf(col), target = cols[ci + (e.key === 'ArrowRight' ? 1 : -1)]; if (!target) return;
+    const y = cur.getBoundingClientRect().top;
+    const best = visible.filter(a => target.contains(a)).sort((a, b) => Math.abs(a.getBoundingClientRect().top - y) - Math.abs(b.getBoundingClientRect().top - y))[0];
+    sel = visible.indexOf(best); markSel();
+  }
+  if (e.key === 'Enter' && visible[sel] && q.value.trim()){
+    const url = visible[sel].href;
+    if (e.metaKey || e.ctrlKey) __simNav(url, '_blank'); else __simNav(url);
+  }
+  if (e.key === 'Escape'){ q.value = ''; render(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && document.activeElement !== q && !document.activeElement.isContentEditable && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); q.focus(); }
+});
+
+/* ---------- сітка: вертикалі, хвіст, полоси ----------
+   Вертикаль 280–340 px; праворуч завжди визирає ~40% наступної колонки (хвіст).
+   Модулі полос П1–П2 ставляться на вертикалі; правила стискання — див. layout-glossary.md. */
+let colWrap = false, fitRows = 99;
+chrome.storage.local.get('colWrap', r => { colWrap = !!r.colWrap; document.documentElement.classList.toggle('cw', colWrap); if (colWrap) render(); });
+const GRID = {min: 280, max: 340, tail: .4};
+const STRIP1 = [
+  {k: 'search', s: 2, min: 1, prio: 9},
+  {k: 'free', s: 3, free: 1},
+  {k: 'credit', s: 1, min: 1, prio: 2},
+  {k: 'actions', s: 1, min: 1, prio: 8, tailOk: 1}];
+const STRIP2 = [
+  {k: 'quote', s: 4, min: 1, prio: 7},
+  {k: 'free', s: 3, free: 1},
+  {k: 'review', s: 1, min: 1, prio: 6, minN: 3}];   // місце під майбутній запит відгуку
+function gridCalc(W){
+  const pad = W < 600 ? 16 : 40, gap = W < 600 ? 12 : 24, avail = W - 2 * pad;
+  let N = 1, w = 0;
+  for (let n = 16; n >= 1; n--){ const x = (avail - n * gap) / (n + GRID.tail); if (x >= GRID.min){ N = n; w = x; break; } }
+  if (!w) w = Math.max(160, (avail - gap) / (1 + GRID.tail));
+  w = Math.min(w, GRID.max);
+  return {pad, gap, N, w: Math.floor(w), tail: Math.max(0, Math.floor(avail - N * (Math.floor(w) + gap)))};
+}
+function allocStrip(mods, N, tailPx){
+  const m = mods.map(x => ({...x, span: x.minN && N < x.minN ? 0 : x.s, hide: x.minN && N < x.minN ? 1 : 0}));
+  const sum = () => m.reduce((a, x) => a + x.span, 0);
+  for (const x of m) if (x.free) while (sum() > N && x.span > 0) x.span--;
+  const order = m.filter(x => !x.free).sort((a, b) => a.prio - b.prio);
+  for (const x of order){ if (sum() <= N) break; if (x.prio < 5){ x.hide = 1; x.span = 0; } }
+  const last = [...m].reverse().find(x => x.span > 0);
+  if (sum() > N && last && last.tailOk && tailPx >= 110){ last.inTail = 1; last.span = 0; }
+  while (sum() > N){ const c = m.filter(x => !x.hide && !x.free && x.span > x.min).sort((a, b) => b.span - a.span)[0]; if (!c) break; c.span--; }
+  for (const x of order){ if (sum() <= N) break; if (!x.hide && !x.inTail){ x.hide = 1; x.span = 0; } }
+  if (sum() < N){ const g = m.find(x => x.free) || m.find(x => !x.hide && !x.inTail); if (g) g.span += N - sum(); }
+  // позиції: модуль стає на вертикаль; останній видимий забирає і хвіст
+  const vis = m.filter(x => x.span > 0 && !x.free || x.inTail), out = {};
+  let c = 1;
+  for (const x of m){
+    if (x.inTail){ out[x.k] = `${N + 1}`; continue; }
+    if (!x.span){ out[x.k] = null; continue; }
+    const lastVis = !m.some(y => y.inTail) && x === vis[vis.length - 1];
+    if (!x.free) out[x.k] = `${c} / span ${x.span + (lastVis ? 1 : 0)}`;
+    c += x.span;
+  }
+  return out;
+}
+let gridKey = '';
+function applyGrid(){
+  const W = document.documentElement.clientWidth;
+  const g = gridCalc(W), root = document.documentElement.style;
+  root.setProperty('--pad', g.pad + 'px'); root.setProperty('--gap', g.gap + 'px'); root.setProperty('--vw', g.w + 'px');
+  root.setProperty('--cols', `repeat(${g.N}, ${g.w}px) ${g.tail}px`);
+  // П1: пошук В1–В2, копірайт завжди на В3 (ховається при N ≤ 2), Дії — остання вертикаль + хвіст.
+  // При N = 3 Дії ділять В3 з копірайтом (копірайт ліворуч, кнопки праворуч); при N ≤ 2 — лише хвіст, кнопка стискається до «+».
+  const N = g.N, p1 = {
+    search: N >= 2 ? '1 / span 2' : '1',
+    credit: N >= 3 ? '3' : null,
+    actions: N >= 4 ? `${N} / span 2` : N === 3 ? '3 / span 2' : `${N + 1}`};
+  for (const k of ['search', 'credit', 'actions']){
+    const el = $('.top .' + k);
+    el.classList.toggle('g-hide', !p1[k]);
+    if (p1[k]) root.setProperty('--c-' + k, p1[k]);
+  }
+  const p2 = allocStrip(STRIP2, g.N, g.tail);
+  root.setProperty('--qcol', p2.quote || '1 / -1');
+  if (p2.review) root.setProperty('--rcol', p2.review);
+  document.documentElement.classList.toggle('no-fb-slot', !p2.review);
+  // дошка скролиться разом зі сторінкою — рахуємо від висоти вікна мінус усе, що над дошкою (шапка, оновлення, цитата, улюблені),
+  // щоб у режимі «два стовпчики» сторінка вміщалась в екран без вертикального скролу
+  const above = $('#board').getBoundingClientRect().top + (document.scrollingElement.scrollTop || 0) - parseFloat(getComputedStyle($('#favs')).marginBottom || 0);
+  // знизу ще горизонтальна смуга прокрутки дошки (~16 px). Нижня смуга Chrome з назвою розширення і «Налаштувати Chrome» —
+  // частина вікна браузера, у висоту сторінки (innerHeight) вона вже не входить
+  const hbar = 16;
+  const head = 34, rows = Math.max(4, Math.floor((innerHeight - above - 24 - 60 - head - hbar) / 32));
+  root.setProperty('--fitH', rows * 32 + 'px');
+  const key = g.N + ':' + rows;
+  if (key !== gridKey){ const was = gridKey; gridKey = key; fitRows = rows; if (was && colWrap) render(); }
+  document.documentElement.classList.toggle('g-narrow', N <= 2);
+  document.documentElement.classList.toggle('g-compact', N <= 2);
+  document.documentElement.classList.toggle('cw', colWrap);
+  window.__grid = g;
+}
+applyGrid();
+new ResizeObserver(applyGrid).observe(document.documentElement);
+// висота над дошкою змінюється й без ресайзу вікна (цитату вимкнули/увімкнули, з'явився відгук, улюблені стали в 2 ряди) —
+// перераховуємо, скільки рядків влазить у стовпчик (важливо для «довгих груп у кілька стовпчиків»)
+const aboveObs = new ResizeObserver(() => requestAnimationFrame(applyGrid));
+['#quote', '#favs', '#update'].forEach(sel => { const el = document.querySelector(sel); if (el) aboveObs.observe(el); });
+
+/* ---------- live updates ---------- */
+let t; const reload = () => { clearTimeout(t); t = setTimeout(load, 80); };
+['onCreated','onRemoved','onChanged','onMoved','onChildrenReordered'].forEach(ev => chrome.bookmarks[ev].addListener(reload));
+load();
+
+/* ---------- dark favicons: light plate in dark theme ---------- */
+const iconTone = new Map();
+const cv = document.createElement('canvas'); cv.width = cv.height = 24;
+let cx = null; try { cx = cv.getContext('2d', {willReadFrequently: true}); } catch {}
+function toneOf(img){
+  try {
+    cx.clearRect(0, 0, 24, 24); cx.drawImage(img, 0, 0, 24, 24);
+    const d = cx.getImageData(0, 0, 24, 24).data;
+    let sum = 0, w = 0;
+    for (let i = 0; i < d.length; i += 4){
+      const a = d[i+3] / 255; if (a < .1) continue;
+      sum += a * (0.2126*d[i] + 0.7152*d[i+1] + 0.0722*d[i+2]) / 255; w += a;
+    }
+    return w && sum / w < 0.42 ? 'dark' : 'light';
+  } catch { return 'light'; }
+}
+document.addEventListener('load', e => {
+  const img = e.target;
+  if (img.tagName !== 'IMG' || !img.closest('.link, .fav')) return;
+  let t = iconTone.get(img.src);
+  if (!t){ t = toneOf(img); iconTone.set(img.src, t); }
+  img.classList.toggle('dark-icon', t === 'dark');
+}, true);
+
+/* ---------- quotes: «Мої цитати» або «Здивуй мене» ---------- */
+let quotes = [], quotesReady = false, qEditing = null, qOn = true, qMode = 'surprise';
+const builtin = () => (window.BUILTIN_QUOTES || []).map(b => ({id: b.id, text: LANG === 'uk' ? b.uk : b.en, author: LANG === 'uk' ? b.a_uk : b.a_en}));
+const activeQuotes = () => qMode === 'surprise' ? builtin() : quotes;
+const dayNum = () => Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+let qPicks = {}; // {mode: {day, id}} — цитата дня не змінюється протягом доби
+function todayIdx(list = activeQuotes()){
+  if (!list.length) return -1;
+  const day = dayNum(), p = qPicks[qMode];
+  let i = p ? list.findIndex(x => x.id === p.id) : -1;
+  if (p && p.day === day && i >= 0) return i;
+  i = i >= 0 ? (i + 1) % list.length : (qMode === 'surprise' ? Math.floor(Math.random() * list.length) : day % list.length);
+  qPicks[qMode] = {day, id: list[i].id}; chrome.storage.local.set({qPicks});
+  return i;
+}
+const PACK_HASHES = new Set();
+const quoteHash = t => { const n = String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ''); let x = 5381; for (let i = 0; i < n.length; i++) x = (Math.imul(x, 33) ^ n.charCodeAt(i)) >>> 0; return x.toString(16).padStart(8, '0'); };
+async function loadQuotes(){
+  const s = await chrome.storage.local.get(['quotes', 'qPicks', 'qPick', 'qOn', 'qMode', 'quotesImported', 'packPurged']);
+  quotes = s.quotes ?? [];
+  qPicks = s.qPicks || (s.qPick ? {mine: s.qPick} : {});
+  qOn = s.qOn ?? true;
+  // 1.9.1: до 1.9.0 включно в розширення помилково потрапила особиста бібліотека автора (quotes.json) і імпортувалась усім.
+  // Одноразово прибираємо саме ці цитати (за відбитками тексту, без самих текстів), власні цитати користувача лишаються.
+  if (!s.packPurged){
+    const before = quotes.length;
+    quotes = quotes.filter(x => !PACK_HASHES.has(quoteHash(x.text)));
+    const upd = {packPurged: true, quotesImported: true, quotes};
+    if (!quotes.length && s.qMode === 'mine') upd.qMode = 'surprise';   // бібліотека спорожніла — повертаємо «Здивуй мене»
+    chrome.storage.local.set(upd);
+    if (upd.qMode) s.qMode = upd.qMode;
+    if (before !== quotes.length) console.info(`[WLB] removed ${before - quotes.length} bundled quotes`);
+  }
+  qMode = s.qMode || 'surprise';   // за замовчуванням — «Здивуй мене»
+  quotesReady = true; renderQuote();
+}
+function saveQuotes(){ chrome.storage.local.set({quotes}); renderQuote(); renderQList(); }
+function renderQuote(){
+  const box = $('#qmain');
+  syncP2();
+  if (!qOn) return;
+  const list = activeQuotes();
+  if (!list.length){
+    box.innerHTML = `<button class="q-empty">${T('q.addFirst')}</button>`;
+    box.querySelector('button').onclick = openQuotes;
+    return;
+  }
+  const it = list[todayIdx(list)];
+  // «Мої цитати»: ↻ — інша цитата, «❝ N» — бібліотека. «Здивуй мене»: одна кнопка, що показує випадкову нову цитату.
+  const tools = qMode === 'mine'
+    ? `<button class="q-btn q-next" title="${T('q.next')}">↻</button><button class="q-btn q-lib" title="${T('q.lib')}">❝ ${list.length}</button>`
+    : `<button class="q-btn q-next q-surprise" title="${T('q.next')}">✦ ${T('s.surprise')}</button>`;
+  box.innerHTML = `<blockquote>${esc(it.text)}</blockquote>${it.author ? `<div class="q-author"><span class="q-dash">—</span>${esc(it.author)}</div>` : ''}
+    <span class="q-tools-top">${tools}</span>`;
+  const lib = box.querySelector('.q-lib'); if (lib) lib.onclick = openQuotes;
+  box.querySelector('.q-next').onclick = () => {
+    const cur = todayIdx(list);
+    let i = (cur + 1) % list.length;
+    if (qMode === 'surprise' && list.length > 1){ do { i = Math.floor(Math.random() * list.length); } while (i === cur); }
+    qPicks[qMode] = {day: dayNum(), id: list[i].id}; chrome.storage.local.set({qPicks});
+    renderQuote();
+    const bq = $('#quote blockquote'); bq?.animate([{opacity: 0, transform: 'translateY(4px)'}, {opacity: 1, transform: 'none'}], {duration: 220, easing: 'ease-out'});
+  };
+}
+function parseQuote(s){
+  s = s.trim().replace(/^["«“„]+|["»”]+$/g, '');
+  const m = s.match(/^([\s\S]+?)\s+[—–-]\s+([^—–]+)$/);
+  let text = m ? m[1] : s, author = m ? m[2].trim() : '';
+  text = text.trim().replace(/^["«“„]+|["»”]+$/g, '').trim();
+  return {text, author};
+}
+// бібліотека цитат тепер — внутрішнє вікно вкладки «Дошка» в налаштуваннях
+function openQuotes(){ openSettings(); sTab('board'); $('#sBoardMain').hidden = true; $('#qSub').hidden = false; resetQForm(); renderQList(); setTimeout(() => $('#qtext').focus(), 30); }
+function closeQuotes(){ $('#qSub').hidden = true; $('#sBoardMain').hidden = false; }
+function resetQForm(){ qEditing = null; $('#qtext').value = ''; }
+function renderQList(){
+  const list = $('#qlist');
+  const ti = qMode === 'mine' ? todayIdx(quotes) : -1;
+  $('#qcount').textContent = quotes.length ? `${quotes.length}` : '';
+  list.innerHTML = quotes.length ? '' : `<div class="muted q-none">${T('q.empty')}</div>`;
+  quotes.forEach((it, i) => {
+    const row = document.createElement('div');
+    row.className = 'q-item';
+    row.innerHTML = `<div class="q-body"><div class="q-t" spellcheck="false">${esc(it.text)}</div>
+      <div class="q-a"><span class="q-au" spellcheck="false" data-ph="${T('q.authorPh')}">${esc(it.author || '')}</span>${i === ti ? `<span class="q-today">${T('q.today')}</span>` : ''}</div></div>
+      <div class="q-tools"><button class="tool del" data-a="del" title="${T('q.del')}">✕</button></div>`;
+    const t = row.querySelector('.q-t'), au = row.querySelector('.q-au');
+    // редагування на місці: той самий шрифт і відступи, змінюється лише підкладка — нічого не стрибає
+    const startEdit = el => {
+      if (row.classList.contains('editing')) { el.focus(); return; }
+      row.classList.add('editing'); t.contentEditable = au.contentEditable = 'plaintext-only';
+      el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r);
+    };
+    const finish = save => {
+      if (!row.classList.contains('editing')) return;
+      row.classList.remove('editing'); t.contentEditable = au.contentEditable = 'false';
+      const text = t.textContent.trim(), author = au.textContent.trim();
+      if (save && text && (text !== it.text || author !== (it.author || ''))) { Object.assign(it, {text, author}); chrome.storage.local.set({quotes}); renderQuote(); }
+      else { t.textContent = it.text; au.textContent = it.author || ''; }
+    };
+    [t, au].forEach(el => {
+      el.addEventListener('keydown', e => {
+        if (e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); finish(true); }
+        if (e.key === 'Escape'){ e.preventDefault(); e.stopPropagation(); finish(false); }
+        if (e.key === 'Tab'){ e.preventDefault(); (el === t ? au : t).focus(); }
+      });
+      el.addEventListener('blur', () => setTimeout(() => { if (!row.contains(document.activeElement)) finish(true); }, 0));
+    });
+    row.onclick = e => {
+      const act = e.target.closest('button')?.dataset.a;
+      if (act === 'del'){
+        // спершу підтвердження, потім плашка з круговим відліком на 10 с, як при видаленні групи
+        confirmBox(`<div class="d-title">${T('q.delConfirm')}</div><div class="d-note">«${esc(it.text.length > 90 ? it.text.slice(0, 90) + '…' : it.text)}»</div>`, () => {
+          const at = quotes.indexOf(it); if (at < 0) return;
+          const [removed] = quotes.splice(at, 1); saveQuotes();
+          toast(T('q.deleted'), () => { quotes.splice(at, 0, removed); saveQuotes(); }, 10000);
+        });
+      }
+      else if (!row.classList.contains('editing')) startEdit(e.target.closest('.q-au') ? au : t);
+    };
+    list.appendChild(row);
+  });
+}
+$('#qform').addEventListener('submit', e => {
+  e.preventDefault();
+  // кілька рядків — кілька цитат (зручно вставити цілу бібліотеку «Текст — Автор» по рядку)
+  const lines = $('#qtext').value.split(/\n+/).map(x => x.trim()).filter(Boolean);
+  if (lines.length > 1){
+    for (const ln of lines){ const p = parseQuote(ln); if (p.text) quotes.push({id: 'q' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), ...p}); }
+    resetQForm(); saveQuotes(); return;
+  }
+  const {text, author} = parseQuote($('#qtext').value);
+  if (!text) return;
+  quotes.push({id: 'q' + Date.now().toString(36), text, author});
+  resetQForm(); saveQuotes(); $('#qtext').focus();
+});
+$('#qtext').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)){ e.preventDefault(); $('#qform').requestSubmit(); }
+});
+loadQuotes();
+
+/* ---------- налаштування ---------- */
+function syncSettings(){
+  const s = $('#settings');
+  $('#langSel').value = LANG_PREF;
+  s.querySelectorAll('.seg[data-set="theme"] button').forEach(b => b.classList.toggle('on', b.dataset.v === theme));
+  $('#qOn').checked = qOn;
+  $('#wrapOn').checked = colWrap;
+  $('#qModes').classList.toggle('off', !qOn);
+  s.querySelectorAll('input[name="qMode"]').forEach(r => r.checked = r.value === qMode);
+}
+function openSettings(){ syncSettings(); if ($('#settings').hidden) sTab('general'); $('#settings').hidden = false; }   // щоразу починаємо з «Загального»
+// вкладки налаштувань
+function sTab(k){
+  $('#settings').querySelectorAll('.s-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+  $('#settings').querySelectorAll('.s-pane').forEach(p => p.hidden = p.dataset.pane !== k);
+  closeQuotes();   // клік по будь-якій вкладці (і по «Дошка» в бібліотеці) — повертає до головного вигляду
+  const g = $('.s-guide'); if (k === 'guide' && g && !g.src && !g.srcdoc) g.src = g.dataset.src;
+  if (k === 'guide') syncGuideTheme();   // інструкція вантажиться лише коли її відкрили
+}
+$('#settings').querySelectorAll('.s-tab').forEach(b => b.onclick = () => sTab(b.dataset.tab));
+try { $('#sVer').textContent = chrome.runtime.getManifest().version; } catch {}
+function closeSettings(){ $('#settings').hidden = true; }
+$('#settingsBtn').onclick = openSettings;
+$('.s-close').onclick = closeSettings;
+$('#settings').addEventListener('mousedown', e => { if (e.target.id === 'settings') closeSettings(); });
+{ const sel = $('#langSel'); sel.innerHTML = `<option value="auto">${T('s.auto')}</option>` + LANGS.map(([c, n]) => `<option value="${c}">${n}</option>`).join('');
+  sel.addEventListener('change', () => { if (sel.value !== LANG_PREF) setLang(sel.value); }); }
+$('#settings .seg[data-set="theme"]').addEventListener('click', e => {
+  const v = e.target.closest('button')?.dataset.v; if (!v) return;
+  theme = v; try{localStorage.theme = theme;}catch{} chrome.storage.sync.set({theme}); applyTheme(theme); syncSettings();
+});
+// вмикання/вимикання «довгих груп у кілька стовпчиків»: колонки плавно змінюють ширину, як при видаленні/поверненні групи
+$('#wrapOn').addEventListener('change', e => {
+  const before = new Map([...board.querySelectorAll('.col[data-id]')].map(c => [c.dataset.id, c.getBoundingClientRect().width]));
+  colWrap = e.target.checked; chrome.storage.local.set({colWrap}); document.documentElement.classList.toggle('cw', colWrap); render();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  board.querySelectorAll('.col[data-id]').forEach(c => {
+    const w0 = before.get(c.dataset.id), w1 = c.getBoundingClientRect().width;
+    if (!w0 || Math.abs(w0 - w1) < 2) return;
+    const box = k => ({width: k + 'px', minWidth: k + 'px', maxWidth: k + 'px', flexBasis: k + 'px'});
+    c.style.overflow = 'hidden';
+    c.animate([box(w0), box(w1)], {duration: 700, easing: 'cubic-bezier(.25,1,.5,1)'}).finished.then(() => c.style.overflow = '', () => {});
+    c.querySelector('.links, .link')?.parentElement.animate([{opacity: .25}, {opacity: 1}], {duration: 500, delay: 150, easing: 'ease-out', fill: 'backwards'});
+  });
+});
+// вмикання/вимикання цитати: полоса плавно складається/розкладається, а не зникає ривком
+async function toggleQuoteAnimated(on){
+  const sec = $('#quote'), qm = $('#qmain');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const heightNow = () => sec.hidden ? 0 : sec.offsetHeight;
+  const h0 = heightNow();
+  if (!on){
+    qOn = false; syncP2(); const h1 = heightNow(); qOn = true; syncP2();   // висота після вимкнення
+    if (!reduce && h0){
+      sec.style.overflow = 'hidden';
+      qm.animate([{opacity: 1, transform: 'none'}, {opacity: 0, transform: 'translateY(-4px)'}], {duration: 200, easing: 'ease-out', fill: 'forwards'});
+      await sec.animate([{height: h0 + 'px'}, {height: h1 + 'px'}], {duration: 320, easing: 'cubic-bezier(.4,0,.2,1)'}).finished.catch(() => {});
+      sec.style.overflow = ''; qm.getAnimations().forEach(a => a.cancel());
+    }
+    qOn = false; renderQuote(); applyGrid();
+  } else {
+    qOn = true; renderQuote(); const h1 = heightNow();
+    if (!reduce && h1 > h0){
+      sec.style.overflow = 'hidden';
+      qm.animate([{opacity: 0, transform: 'translateY(-4px)'}, {opacity: 1, transform: 'none'}], {duration: 260, delay: 120, easing: 'ease-out', fill: 'backwards'});
+      await sec.animate([{height: h0 + 'px'}, {height: h1 + 'px'}], {duration: 320, easing: 'cubic-bezier(.4,0,.2,1)'}).finished.catch(() => {});
+      sec.style.overflow = '';
+    }
+  }
+}
+$('#qOn').addEventListener('change', e => { chrome.storage.local.set({qOn: e.target.checked}); toggleQuoteAnimated(e.target.checked).then(syncSettings); });
+$('#settings').querySelectorAll('input[name="qMode"]').forEach(r => r.addEventListener('change', () => {
+  qMode = r.value; chrome.storage.local.set({qMode}); renderQuote();
+}));
+$('.s-lib').onclick = e => { e.preventDefault(); openQuotes(); };
+$('.s-back').onclick = closeQuotes;
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (document.activeElement?.closest?.('.q-item.editing')) return;            // Esc під час редагування цитати лише скасовує редагування
+  if (!$('#settings').hidden && !$('#qSub').hidden){ e.stopPropagation(); closeQuotes(); }
+  else if (!$('#settings').hidden){ e.stopPropagation(); closeSettings(); }
+}, true);
+
+/* ---------- відгук і опитування (модуль 2.3) ----------
+   Механіка (див. layout-glossary.md): перший показ — після 7 днів і 20 відкриттів вкладки.
+   Далі ритм, що згасає: відгук → 7 д → опитування → 21 д → відгук → 30 д → опитування → далі раз на 90 днів по черзі.
+   ✕ або 3 дні без реакції — крок пройдено. Натиснув «Відгук» — більше не питаємо про відгук.
+   Пройшов опитування — наступне не раніше ніж через 90 днів. Після нової версії (x.y) — одноразово «Як вам нове?».
+   Усе зберігається лише локально, в chrome.storage.local. */
+const REVIEW_URL = 'https://chromewebstore.google.com/detail/jpgnhdhgiogedcdalebnijpemhehkped/reviews';
+const SURVEY_URL = 'https://docs.google.com/forms/d/e/1FAIpQLSd1JOMuQB2ytgFV8NBf88aM0VYGBxZ0FPCpo6El61wCREmwNw/viewform';
+const DAY = 864e5;
+const FB_STEPS = [{k: 'review', gap: 7}, {k: 'survey', gap: 21}, {k: 'review', gap: 30}, {k: 'survey', gap: 90}];
+const FB_RARE = 90, FB_IGNORE = 3;
+let fb = null;
+const verXY = v => String(v).split('.').slice(0, 2).join('.');
+function surveyLink(){
+  if (!SURVEY_URL) return '#';
+  const u = new URL(SURVEY_URL);
+  return u.toString();
+}
+function fbKind(now = Date.now()){
+  if (!fb || fb.off) return null;
+  if (fb.force) return fb.force;
+  if (fb.update) return 'update';
+  if (now - fb.installed < 3 * DAY || fb.opens < 10) return null;
+  if (now < (fb.nextAt || 0)) return null;
+  const st = FB_STEPS[fb.step] || {k: fb.step % 2 ? 'survey' : 'review'};
+  let k = st.k;
+  if (k === 'review' && fb.reviewed) k = 'survey';
+  if (k === 'survey' && fb.surveyedAt && now - fb.surveyedAt < 90 * DAY) k = fb.reviewed ? null : 'review';
+  return k;
+}
+function fbAdvance(){
+  const now = Date.now();
+  if (fb.force){ delete fb.force; }
+  else if (fb.update){ fb.update = false; }
+  else { fb.step++; const st = FB_STEPS[fb.step]; fb.nextAt = now + (st ? FB_STEPS[fb.step - 1].gap : FB_RARE) * DAY; }
+  delete fb.shownAt; saveFb(); renderFb();
+}
+function saveFb(){ chrome.storage.local.set({fb}); }
+async function initFb(){
+  const r = await chrome.storage.local.get('fb'), now = Date.now(), ver = chrome.runtime.getManifest().version;
+  fb = r.fb || {installed: now, opens: 0, step: 0, ver};
+  fb.opens++;
+  if (fb.ver && verXY(fb.ver) !== verXY(ver) && fb.opens > 20) fb.update = true;
+  fb.ver = ver;
+  // показали, а людина 3 дні не реагувала — вважаємо крок пройденим
+  if (fb.shownAt && now - fb.shownAt > FB_IGNORE * DAY && !fb.force){ fbAdvance(); return; }
+  saveFb(); renderFb();
+}
+function renderFb(){
+  const box = $('#fb'), k = fbKind();
+  box.hidden = !k;
+  if (k && !fb.shownAt){ fb.shownAt = Date.now(); saveFb(); }
+  if (k){
+    const stars = '<span class="fb-stars" aria-hidden="true">' + '<i>★</i>'.repeat(5) + '</span>';
+    const close = `<button class="fb-x" title="${T('fb.later')}">✕</button>`;
+    const off = `<button class="fb-off">${T('fb.off')}</button>`;
+    const ico = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5h14v10H9l-4 4z"/><path d="M9 9h6M9 12h3"/></svg>';
+    box.innerHTML = (k === 'review' || (k === 'update' && !fb.reviewed))   // після оновлення — одразу зірки, якщо ще не оцінював
+      ? `<div class="fb-row">${stars}${close}</div>
+         <div class="fb-row2"><a class="fb-go" href="${REVIEW_URL}" target="_blank" rel="noopener" data-a="review">${T('fb.rBtn')}</a><span class="fb-dot">·</span><a class="fb-alt" href="${esc(surveyLink())}" target="_blank" rel="noopener" data-a="survey">${T('fb.rAlt')}</a></div>`
+      : `<div class="fb-row"><span class="fb-ico" aria-hidden="true">${ico}</span><a class="fb-go" href="${esc(surveyLink())}" target="_blank" rel="noopener" data-a="survey">${T(k === 'update' ? 'fb.uBtn' : 'fb.sBtn')}</a>${close}</div>
+         <div class="fb-row2"><span class="fb-sub">${T('fb.sText')}</span><span class="fb-dot">·</span>${off}</div>`;
+    box.dataset.kind = k;
+    box.onclick = e => {
+      const a = e.target.closest('[data-a]');
+      if (a){ if (a.dataset.a === 'review') fb.reviewed = true; else fb.surveyedAt = Date.now(); setTimeout(fbAdvance, 300); return; }
+      if (e.target.closest('.fb-x')) fbAdvance();
+      if (e.target.closest('.fb-off')){ fb.off = true; saveFb(); renderFb(); }
+    };
+  }
+  syncP2();
+}
+function syncP2(){
+  const sec = $('#quote'), qm = $('#qmain'), fbBox = FB_EL;
+  // ВАРІАНТ А (експеримент): цитату вимкнено — відгук переїжджає в кінець полоси улюблених, полоса цитати складається
+  const inFavs = !qOn;
+  if (inFavs && fbBox.parentElement !== $('#favs')) $('#favs').appendChild(fbBox);
+  if (!inFavs && fbBox.parentElement !== sec) sec.appendChild(fbBox);
+  fbBox.classList.toggle('fb-in-favs', inFavs);
+  qm.hidden = !qOn || !quotesReady;
+  sec.hidden = !!q.value.trim() || (qm.hidden && (fbBox.hidden || inFavs));
+}
+window.__fbForce = k => { fb.force = k; saveFb(); renderFb(); };   // для перевірки й симуляції
+$('#sRate').href = REVIEW_URL;
+$('#sSurvey').href = surveyLink();
+$('#sSurvey').addEventListener('click', () => { if (fb){ fb.surveyedAt = Date.now(); saveFb(); } });
+$('#sRate').addEventListener('click', () => { if (fb){ fb.reviewed = true; saveFb(); } });
+initFb();
+
+/* ---------- перевірка оновлень (раз на добу, GitHub Releases) ---------- */
+const REPO = 'samomisha/bookmarks-newtab';
+const verNum = v => String(v).replace(/^v/, '').split('.').map(n => parseInt(n) || 0);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < 3; i++){ if ((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
+async function checkUpdate(){
+  // версія з Chrome Web Store оновлюється сама, тож туди мережевих запитів не робимо
+  if (chrome.runtime.getManifest().update_url) return;
+  const cur = chrome.runtime.getManifest().version;
+  const s = await chrome.storage.local.get(['upd', 'updDismissed']);
+  let upd = s.upd;
+  if (!upd || Date.now() - upd.checked > 24 * 3600e3){
+    try {
+      const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {headers: {Accept: 'application/vnd.github+json'}});
+      if (r.ok){
+        const j = await r.json();
+        const asset = (j.assets || []).find(a => a.name.endsWith('.zip'));
+        upd = {checked: Date.now(), tag: j.tag_name, url: j.html_url, zip: asset ? asset.browser_download_url : j.html_url};
+        chrome.storage.local.set({upd});
+      }
+    } catch {}
+  }
+  const box = $('#update');
+  if (!upd || !newer(upd.tag, cur) || s.updDismissed === upd.tag){ box.hidden = true; return; }
+  const v = upd.tag.replace(/^v/, '');
+  box.innerHTML = `<span class="u-ico">✨</span>
+    <span class="u-text"><b>${T('upd.title', {v: esc(v)})}</b> <span class="muted">${T('upd.note', {c: esc(cur)})}</span></span>
+    <a class="btn" href="${esc(upd.url)}" target="_blank">${T('upd.whatsNew')}</a>
+    <a class="btn primary" href="${esc(upd.zip)}" target="_blank">${T('upd.download')}</a>
+    <button class="btn icon u-close" title="${T('upd.hide')}">✕</button>`;
+  box.hidden = false;
+  box.querySelector('.u-close').onclick = () => { chrome.storage.local.set({updDismissed: upd.tag}); box.hidden = true; };
+}
+checkUpdate();
+
+/* ---------- пошук: кількість знайдених сірим одразу після запиту, ✕ праворуч ---------- */
+const qMeasure = document.createElement('canvas').getContext('2d');
+function placeCount(){
+  const inp = $('#q'), c = $('#count'), x = $('#qClear');
+  x.hidden = !inp.value;
+  if (!inp.value || !c.textContent){ c.hidden = true; return; }
+  const cs = getComputedStyle(inp);
+  qMeasure.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const w = qMeasure.measureText(inp.value).width;
+  const left = inp.offsetLeft + w + 6 - inp.scrollLeft;
+  // якщо запит довгий і лічильник не влазить — ховаємо його, ніж налізти на ✕
+  c.hidden = left + c.offsetWidth > x.offsetLeft - 6;
+  c.style.left = left + 'px';
+}
+$('#q').addEventListener('input', placeCount);
+$('#q').addEventListener('scroll', placeCount);
+addEventListener('resize', placeCount);
+$('#qClear').addEventListener('mousedown', e => e.preventDefault());   // фокус лишається в полі
+$('#qClear').addEventListener('click', () => { const q = $('#q'); q.value = ''; q.dispatchEvent(new Event('input', {bubbles: true})); q.focus(); });
+
+/* ---------- скрол: дошка, цитата й улюблені скроляться разом; шапка й улюблені липнуть угорі ---------- */
+// невидима мітка перед улюбленими: по ній рахуємо, наскільки сторінку «притиснули» до шапки
+const favSentinel = document.createElement('div'); favSentinel.className = 'fav-sentinel';
+$('#favs').before(favSentinel);
+function stickyVars(){
+  const top = $('.top'), th = top ? top.offsetHeight : 0, f = $('#favs');
+  document.documentElement.style.setProperty('--top-h', th + 'px');
+  if (!f) return;
+  // 0 — улюблені у звичайному стані, 1 — повністю притиснуті до шапки (за ~90 px прокрутки)
+  const k = f.hidden ? 0 : Math.min(1, Math.max(0, (th - favSentinel.getBoundingClientRect().top) / 90));
+  f.style.setProperty('--k', k.toFixed(3));
+  // фон (блюр + градієнт) проявляється плавно і трохи раніше, ніж улюблені прилипнуть
+  const bk = f.hidden ? 0 : Math.min(1, Math.max(0, (th + 60 - favSentinel.getBoundingClientRect().top) / 140));
+  f.style.setProperty('--bk', bk.toFixed(3));
+  // до якої висоти фон суцільний: середина іконок улюблених
+  const ico = f.querySelector('.fav-ico');
+  if (ico){ const r = ico.getBoundingClientRect(), fr = f.getBoundingClientRect(); f.style.setProperty('--fav-mid', Math.round(r.top - fr.top + r.height / 2) + 'px'); }
+  f.classList.toggle('stuck', bk > 0);
+}
+document.body.addEventListener('scroll', stickyVars, {passive: true});
+addEventListener('scroll', stickyVars, {passive: true});
+addEventListener('resize', stickyVars);
+stickyVars();
+
+/* ---------- друкуй будь-де: якщо фокус на сторінці (після Tab з адресного рядка чи кліку), будь-яка літера йде в пошук ---------- */
+document.addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || e.isComposing) return;
+  if (e.key.length !== 1 || e.key === ' ' || e.key === '/') return;          // лише друковані символи; «/» має свою логіку
+  const a = document.activeElement;
+  if (a === q || a?.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a?.tagName)) return;
+  if (document.querySelector('.overlay:not([hidden])')) return;               // відкритий попап — не чіпаємо
+  q.focus();                                                                 // символ сам потрапить у поле
+});
+// Tab з адресного рядка (або повернення у вкладку) — курсор одразу в пошуку, якщо фокус ніде не стоїть
+addEventListener('focus', () => { if (document.activeElement === document.body && document.querySelector('.overlay:not([hidden])') === null) q.focus(); });
+
+/* інструкція всередині налаштувань бере тему сторінки (інакше в темній темі текст темний на темному) */
+function syncGuideTheme(){ const g = $('.s-guide'); try { g.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme; } catch {} }
+$('.s-guide')?.addEventListener('load', syncGuideTheme);
+new MutationObserver(syncGuideTheme).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+</script>
+<style>html{scrollbar-width:none}::-webkit-scrollbar{display:none!important}*{scrollbar-width:none!important;caret-color:transparent}
+#cur{position:fixed;left:0;top:0;width:26px;height:30px;z-index:100001;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(0,0,0,.28));will-change:transform}
+#cur svg{display:block;transition:transform .12s}#cur.dn svg{transform:scale(.84)}
+#gh{position:fixed;left:0;top:0;z-index:100000;pointer-events:none}#gh>*{background:var(--bg)!important;border:1px solid var(--border);border-radius:8px;box-shadow:0 14px 34px rgba(0,0,0,.2);rotate:-1.5deg}
+.typing .search{border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--active)}
+.demo-hover .col-del{opacity:1!important}
+html.th body,html.th .top,html.th .search,html.th .fav-ico,html.th .link,html.th .dlg,html.th .btn{transition:background-color .45s,color .45s,border-color .45s}
+
+/* у кадрі скролить лише сценарій, не палець */
+html,body{touch-action:none;overscroll-behavior:none}body,#board,#qlist,.s-pane{overflow:hidden!important}
+.naming .col-title[contenteditable=true]{box-shadow:0 0 0 2px var(--accent);background:var(--bg)}
+</style><script>{
+const sleep=t=>new Promise(r=>setTimeout(r,t)),say=m=>parent.postMessage({wlb:SCN,...m},'*');
+const SCN=new URLSearchParams(location.search||window.name).get('s')||'search',still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R=document.documentElement,box=e=>e.getBoundingClientRect(),mid=(e,fx=.5,fy=.5)=>{const b=box(e);return[b.left+b.width*fx,b.top+b.height*fy]};
+const cur=document.createElement('div');cur.id='cur';cur.innerHTML='<svg viewBox="0 0 26 30"><path d="M3 2v20l5.600-5.200 3.900 8.800 4-1.800-3.900-8.600h7.600z" fill="#1c1c1c" stroke="#fff" stroke-width="1.800" stroke-linejoin="round"/></svg>';
+let P=[760,560],ghost=null,onMove=null;const put=()=>{cur.style.transform=`translate(${P[0]-3}px,${P[1]-2}px)`;if(ghost)ghost.style.transform=`translate(${P[0]-ghost.dx}px,${P[1]-ghost.dy}px)`};
+document.body.append(cur);put();
+const ease=x=>x<.5?4*x*x*x:1-(-2*x+2)**3/2;
+const tween=(ms,f)=>new Promise(r=>{const t0=performance.now(),s=t=>{const k=Math.min(1,(t-t0)/ms);f(ease(k));k<1?requestAnimationFrame(s):r()};requestAnimationFrame(s)});
+// рух трохи по дузі, як рукою
+const go=async([x,y],ms)=>{const[a,b]=P,d=Math.hypot(x-a,y-b);await tween(ms||Math.min(1100,380+d*.9),k=>{const c=Math.sin(k*Math.PI)*Math.min(26,d*.07);P=[a+(x-a)*k,b+(y-b)*k-c];put();onMove&&onMove()})};
+const press=async f=>{cur.classList.add('dn');await sleep(130);f&&f();cur.classList.remove('dn');await sleep(120)};
+const click=async(e,fx,fy)=>{await go(mid(e,fx,fy));await sleep(120);await press(()=>e.click())};
+const cam=(cx,cy,w,ms=1100,px=cx,pw=w*.62)=>say({cam:[cx,cy,w,ms,px,pw]}),camEl=(e,w,ms,fy=.5)=>{const[x,y]=mid(e,.5,fy);cam(x,y,w,ms)},wide=()=>cam(600,375,1200);
+const key=(...k)=>say({keys:k});
+const link=t=>[...document.querySelectorAll('.link')].find(a=>a.querySelector('.t')?.textContent.includes(t)),colOf=t=>[...document.querySelectorAll('.col')].find(c=>c.querySelector('.col-title')?.textContent.includes(t));
+const fire=(e,t,dt,rel)=>{const ev=new MouseEvent(t,{bubbles:true,cancelable:true,clientX:P[0],clientY:P[1],relatedTarget:rel||null});Object.defineProperty(ev,'dataTransfer',{value:dt});e.dispatchEvent(ev)};
+// справжнє перетягування: ті самі події, що й від миші, тож синя лінія і зони працюють самі
+const drag=async(el,stops,grab=[.3,.5])=>{
+ await go(mid(el,...grab));await sleep(200);cur.classList.add('dn');await sleep(160);
+ const s={},dt={setData:(k,v)=>{s[k]=v},getData:k=>s[k]||'',get types(){return Object.keys(s)},setDragImage(){},effectAllowed:'all'};
+ const b=box(el),c=el.cloneNode(true);c.style.width=b.width+'px';c.classList.remove('sel');ghost=document.createElement('div');ghost.id='gh';ghost.dx=P[0]-b.left;ghost.dy=P[1]-b.top;ghost.append(c);document.body.append(ghost);put();
+ fire(el,'dragstart',dt);let was=null;const Z='.zone,.col,.favs';
+ onMove=()=>{const t=document.elementFromPoint(P[0],P[1]);if(!t)return;const z=t.closest(Z);if(was&&was!==z)fire(was,'dragleave',dt,t);was=z;fire(t,'dragover',dt)};
+ for(const f of stops){const p=f();await go(p.at,p.ms||1000);onMove();await sleep(p.wait||250)}
+ const t=document.elementFromPoint(P[0],P[1]);onMove=null;cur.classList.remove('dn');ghost.remove();ghost=null;fire(t,'drop',dt);if(el.isConnected)fire(el,'dragend',dt);else{document.querySelector('#dock').classList.remove('show')}
+ document.querySelector('#favs').classList.remove('target','drop')};
+const type=async(s,ms=150)=>{R.classList.add('typing');q.value='';for(const ch of s){key(ch.toUpperCase());q.value+=ch;q.dispatchEvent(new Event('input',{bubbles:true}));await sleep(ms)}};
+const hit=(k,o={})=>q.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true,...o}));
+const rclick=async e=>{await go(mid(e,.5,.4));await sleep(150);await press(()=>e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:P[0]+4,clientY:P[1]+4})))};
+const undo=()=>click(document.querySelector('#toast button'));
+const S={
+ async search(){cur.style.opacity=0;cam(300,300,900,0);await sleep(1100);
+  cam(250,150,600,1100,215,440);await sleep(500);await type('brand',230);await sleep(300);key();cam(330,200,720,1100,220,460);await sleep(1000);
+  const step=async(k,n,x,px)=>{key(n);hit(k);if(x)cam(x,200,720,800,px,460);await sleep(850)};
+  await step('ArrowDown','↓');await step('ArrowDown','↓');await step('ArrowRight','→',560,540);await step('ArrowRight','→',850,880);await step('ArrowLeft','←',600,540);key('Enter');await sleep(1200);
+  key('Esc');hit('Escape');R.classList.remove('typing');cam(300,300,900);await sleep(700);key();await sleep(900)},
+ async sticky(){cam(560,320,980,0,300,600);P=[640,470];put();await sleep(1300);const e=document.scrollingElement,m=Math.min(430,e.scrollHeight-e.clientHeight);await tween(2300,k=>e.scrollTop=m*k);await sleep(400);await go(mid(document.querySelectorAll('.fav')[3]));await sleep(1300);await go([640,470]);await tween(1500,k=>e.scrollTop=m*(1-k));await sleep(700)},
+ async groupdel(){const c=colOf('Spring');cam(560,320,900,0,520,640);P=[760,560];put();await sleep(900);c.classList.add('demo-hover');await click(c.querySelector('.col-del'));cam(600,375,640,1100,600,440);await sleep(4100);await click(document.querySelector('#dialog .ok'));cam(600,430,1080,1100,570,680);await sleep(1900);await undo();await sleep(2100)},
+ async library(){chrome.storage.local.set({qMode:'mine'});openQuotes();cam(600,375,860,0,700,520);P=[820,520];put();await sleep(1000);const t=document.querySelector('#qtext');cam(690,260,640,1100,700,500);await go(mid(t,.6,.5));await press();key('⌘','V');t.value='Slow is smooth — Grandpa\nStay curious — My first boss\nGood work is quiet — Anna';t.rows=3;await sleep(1300);key();await click(document.querySelector('.q-submit'));t.rows=2;cam(640,400,760,1100,700,500);await sleep(1300);const x=document.querySelectorAll('.q-item')[1]?.querySelector('.q-t');if(x){await click(x);await sleep(400);const full=x.textContent;for(const ch of ', every time'){x.textContent+=ch;await sleep(70)}key('Enter');await sleep(250);x.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))}await sleep(1500);key()},
+ async wrap(){cam(600,400,1150,0,690,690);cur.style.opacity=0;P=[760,520];put();const e=document.scrollingElement,m=Math.min(260,e.scrollHeight-e.clientHeight);await sleep(900);await tween(900,k=>e.scrollTop=m*k);await sleep(350);await tween(700,k=>e.scrollTop=m*(1-k));await sleep(300);
+  cur.style.opacity=1;openSettings();sTab('board');await sleep(100);const w=document.querySelector('#wrapOn');cam(600,330,760,900,692,500);await sleep(500);await go(mid(w.parentElement));await press(()=>{w.checked=true});await sleep(650);
+  // у кадрі перемикач і розкладання показані по черзі, щоб вікно налаштувань не закривало рух колонки
+  closeSettings();cur.style.opacity=0;cam(600,400,1150,900,690,690);await sleep(1250);w.dispatchEvent(new Event('change',{bubbles:true}));document.getAnimations().forEach(a=>{if(a instanceof CSSAnimation||a instanceof CSSTransition)return;const w=a.effect.getKeyframes()[0].width;a.effect.updateTiming(w?{duration:1900,easing:'cubic-bezier(.65,0,.25,1)'}:{duration:1300,delay:100})});await sleep(4800)},
+ async surprise(){const b=()=>document.querySelector('.q-next');cam(480,260,940,0,355,710);P=[700,420];put();await sleep(1200);for(let i=0;i<4;i++){await go(mid(b()),i?200:700);await press(()=>b().click());await sleep(1700)}},
+ async langs(){cam(600,300,1080,0,300,600);P=[900,600];put();await sleep(900);const set=l=>{window.LANG=l;applyI18n();renderQuote();document.querySelector('#qhint').innerHTML='';render()};openSettings();cam(600,360,760,1100,692,500);for(const l of['uk','es','de','ja','fr','en']){await sleep(1150);set(l);const s=document.querySelector('#langSel');s.value=l}await sleep(1000);closeSettings();cam(600,300,1080,1100,300,600);await sleep(1300)},
+ async theme(){cam(600,360,1150,0,310,620);P=[900,600];put();R.classList.add('th');await sleep(700);openSettings();cam(600,360,860,1100,692,510);const b=v=>document.querySelector(`#settings [data-v="${v}"]`),first=R.dataset.theme==='dark'?['light','dark']:['dark','light'];await sleep(600);await click(b(first[0]));await sleep(500);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1900);openSettings();cam(600,360,860,1100,692,510);await click(b(first[1]));await sleep(400);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1400)},
+ async drag(){cam(560,330,1060,0,700,680);P=[500,560];put();await sleep(900);cam(620,330,1000,1100,700,680);const c=()=>colOf('Clients');await drag(link('Type specimens'),[()=>({at:mid(link('Contracts'),.35,.15),ms:1500,wait:500})]);await sleep(1800)},
+ async dock(){cam(560,420,1060,0,370,700);P=[700,480];put();await sleep(800);await drag(link('Standup notes'),[()=>({at:[480,560],ms:800,wait:350}),()=>({at:mid(document.querySelector('[data-act=archive]')),ms:800,wait:450})]);cam(600,470,900,1100,600,520);await sleep(1500);await undo();cam(560,420,1060,1100,370,700);await sleep(1600)},
+ async favs(){cam(480,290,920,0,340,680);P=[600,520];put();await sleep(800);await drag(link('Color palettes'),[()=>({at:mid(document.querySelectorAll('.fav')[1],.15,.5),ms:1500,wait:500})]);await sleep(1500);
+  const f=[...document.querySelectorAll('.fav')].find(x=>x.textContent.includes('Color'));await rclick(f);cam(400,230,660,900,230,460);await sleep(900);await click(document.querySelector('.menu [data-a=fav],#menu [data-a=fav]'),.4);await sleep(1000);cam(480,290,920,900,340,680);await sleep(1600)},
+ async unsorted(){cam(560,330,1060,0,330,660);P=[700,560];put();await sleep(600);const add=(p,t,u)=>chrome.bookmarks.create({parentId:p,title:t,url:u}),today=colOf('Today').dataset.id;
+  await add('1','A lovely pricing page','https://star.demo/900');await sleep(330);await add(today,'Notes from the call','https://doc.demo/901');await sleep(330);await add('1','Black Friday sale','https://money.demo/902');await sleep(1500);
+  cam(560,330,1060,2400,620,800);await drag(link('lovely'),[()=>({at:mid(link('Icon library'),.35,.15),ms:1500,wait:450})]);cam(560,330,1060,900,330,660);await sleep(900);
+  await rclick(link('Notes from'));await sleep(700);await click(document.querySelector('.menu [data-a=seen],#menu [data-a=seen]'),.4);await sleep(1200);
+  cam(560,420,1060,900,370,700);await drag(link('Black Friday'),[()=>({at:[420,520],ms:700,wait:250}),()=>({at:mid(document.querySelector('[data-act=archive]')),ms:800,wait:400})]);await sleep(600);cam(560,330,1060,900,330,660);await sleep(1900)},
+ async newgroup(){cam(600,330,1150,0,820,760);P=[760,480];put();await sleep(900);const b=document.querySelector('#addGroup');cam(700,260,860,900,900,560);await click(b);await sleep(450);
+  const c=[...document.querySelectorAll('.col[data-id]')].find(x=>x.querySelector('.col-title').textContent==='New group'),t=c.querySelector('.col-title');document.body.classList.add('naming');t.contentEditable='true';const x=mid(t)[0];cam(x,230,640,800,x,460);await sleep(900);t.textContent='';for(const ch of 'Side project'){t.textContent+=ch;await sleep(95)}await sleep(350);key('Enter');await sleep(250);t.dispatchEvent(new FocusEvent('blur'));document.body.classList.remove('naming');await sleep(500);key();
+  cam(600,330,1060,1000,690,690);const to=()=>colOf('Side project');for(const n of['Motion references','Prototype v3']){await drag(link(n),[()=>{const r=box(to());return{at:[r.left+110,r.top+64],ms:1000,wait:300}}]);await sleep(650)}await sleep(1500)},
+ async tour(){cam(600,375,1200,0,310,620);P=[760,600];put();await sleep(1500);cam(600,375,1200,1400,640,760);await drag(link('Type specimens'),[()=>({at:mid(link('Contracts'),.35,.15),ms:1500,wait:450})]);await sleep(900);cam(600,375,1200,1100,310,620);cur.style.opacity=0;await sleep(700);await type('brand',200);key();await sleep(700);key('↓');hit('ArrowDown');await sleep(200);key('→');hit('ArrowRight');await sleep(1200);key('Esc');hit('Escape');R.classList.remove('typing');await sleep(600);key();cur.style.opacity=1;
+  for(let i=0;i<2;i++){const b=document.querySelector('.q-next');await go(mid(b));await press(()=>b.click());await sleep(1300)}},
+ async board(){cam(600,375,1200,0,310,620);cur.remove();await sleep(1e9)}
+};
+const run=async()=>{await sleep(350);say({ready:1});if(still){if(SCN==='search'){q.value='brand';render();cam(330,200,720,0)}else if(SCN==='wrap'){colWrap=true;applyGrid();render();cam(600,400,1150,0)}else cam(600,375,1150,0);cur.remove();return}
+ try{await S[SCN]()}catch(e){console.error('scene',SCN,e)}say({fade:1});await sleep(420);location.reload()};
+if(document.readyState==='complete')run();else addEventListener('load',run);
+}
+</script></body>
+</html>
