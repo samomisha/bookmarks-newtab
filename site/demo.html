@@ -1,6 +1,162 @@
 <!DOCTYPE html>
 <html lang="en">
-<head><meta name="robots" content="noindex"><meta name="viewport" content="width=1200"><script>
+<head><meta name="robots" content="noindex"><meta name="viewport" content="width=1200"><style id="qaPopCss">#qaPop{--bg:#fff;--bg2:#f7f7f5;--text:#37352f;--muted:rgba(55,53,47,.55);--border:rgba(55,53,47,.09);--hover:rgba(55,53,47,.06);--accent:#2383e2;--heart:#e16259;color-scheme:light}
+
+#qaPop[data-x]{--bg:#fff;--bg2:#f7f7f5;--text:#37352f;--muted:rgba(55,53,47,.55);--border:rgba(55,53,47,.09);--hover:rgba(55,53,47,.06);color-scheme:light}
+#qaPop[data-y]{--bg:#191919;--bg2:#202020;--text:rgba(255,255,255,.88);--muted:rgba(255,255,255,.45);--border:rgba(255,255,255,.08);--hover:rgba(255,255,255,.055);color-scheme:dark}
+*{box-sizing:border-box}
+
+#qaPop{margin:0;width:320px;padding:12px;background:var(--bg);color:var(--text);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
+.p-head{display:flex;align-items:center;gap:8px;margin-bottom:10px}
+.p-ok{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:#2fa46b;flex:none;animation:p-beat .5s ease-out}
+.p-ok svg{width:14px;height:14px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.p-ico.none{display:none}
+@keyframes p-beat{0%{transform:scale(.4)}55%{transform:scale(1.3)}100%{transform:scale(1)}}
+.p-state{font-size:14px;font-weight:600;margin-right:auto}
+.p-key{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums;cursor:pointer;padding:2px 6px;border-radius:4px}
+.p-key:hover{background:var(--hover);color:var(--text)}
+.p-letter{display:grid;place-items:center;background:color-mix(in srgb,var(--text) 12%,transparent);color:var(--text);font-size:10px;font-weight:600}
+.p-page{display:flex;align-items:center;gap:8px;padding:6px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg2)}
+.p-ico{width:16px;height:16px;flex:none;border-radius:3px}
+.p-title{flex:1;min-width:0;border:0;outline:0;background:transparent;color:var(--text);font:inherit}
+.p-where{margin:14px 2px 6px;font-size:13px;font-weight:600}
+.p-where b{color:var(--text);font-weight:500}
+.p-find{width:100%;height:32px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;outline:0}
+.p-find:focus{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.p-list{list-style:none;margin:6px 0 0;padding:0;overflow:auto}   /* попап Chrome не вищий за 600 px: росте під кількість груп, скрол лише після ~11 груп */
+.p-list li{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:6px;cursor:pointer}
+.p-list li.sel{background:var(--hover)}
+.p-list li.empty{color:var(--muted);cursor:default}
+.p-g{width:16px;text-align:center;color:var(--muted);flex:none}
+.p-n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.p-n small{margin-left:6px;color:var(--muted);font-size:12px}
+.p-list li.uns .p-n{color:var(--muted)}
+.p-list li.cur .p-n{color:var(--text);font-weight:500}
+.p-ck{color:var(--accent);font-weight:600}
+.p-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--border)}
+.p-foot button{height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg2);color:var(--text);font:inherit;font-size:13px;cursor:pointer}
+.p-foot button:hover{background:color-mix(in srgb,var(--text) 7%,var(--bg))}
+.p-fav.on{color:#c98a00}
+
+#qaPop.na .p-page,#qaPop.na .p-where,#qaPop.na .p-find,#qaPop.na .p-list,#qaPop.na .p-foot,#qaPop.na .p-key{display:none}
+#qaPop.na .p-head{margin:0}
+.p-foot .p-undo{flex:1;height:34px}
+</style><script>window.__QA_HTML="\n<header class=\"p-head\">\n  <span class=\"p-ok\" aria-hidden=\"true\"><svg viewBox=\"0 0 16 16\"><path d=\"M4 8.4l2.6 2.6L12 5.4\"/><\/svg><\/span>\n  <b class=\"p-state\"><\/b>\n  <span class=\"p-key\"><\/span>\n<\/header>\n<div class=\"p-page\">\n  <img class=\"p-ico\" alt=\"\">\n  <input class=\"p-title\" spellcheck=\"false\">\n<\/div>\n<div class=\"p-where\"><\/div>\n<input class=\"p-find\" type=\"search\" autocomplete=\"off\">\n<ul class=\"p-list\" role=\"listbox\"><\/ul>\n<footer class=\"p-foot\">\n    <button class=\"p-undo\" type=\"button\"><\/button>\n<\/footer>\n";window.__QA_RUN=()=>{const __D={"pop.added": "Saved to bookmarks", "pop.already": "Already in bookmarks", "pop.inUnsorted": "It’s in Unsorted. Pick a group, or just close this.", "pop.movedTo": "Saved to {f}", "pop.setKey": "Set a shortcut", "pop.keyHint": "Change the shortcut. Want ⌘D like in Chrome? Set it here", "pop.where": "Put it in a group", "pop.find": "Find a group…", "pop.fav": "☆ Add to favorites", "pop.unfav": "★ In favorites", "pop.undo": "Undo", "pop.remove": "Remove bookmark", "pop.na": "This page can’t be bookmarked"},T=(k,v={})=>String(__D[k]??window.T(k,v)).replace(/\{(\w+)\}/g,(_,n)=>v[n]??'');// Швидке додавання: ⌘⇧S / Ctrl+Shift+S або клік по значку. Закладка зберігається одразу;
+// не обрали групу — лишається в «Не розібраних», обрали — стає першою в групі й світиться на дошці до першого дотику.
+(async () => {
+  const $ = s => __qaBox.querySelector(s);
+  
+  const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
+  
+  const fav = u => window.FAVICON ? FAVICON(u) : `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(u)}&size=32`;
+  const ARCH = window.ARCHIVE_ALL || ['Archive'];
+
+  // сторінка, яку зберігаємо (параметри url/title — лише для перевірки)
+  const P = new URLSearchParams(location.search);
+  let tab = P.get('url') ? {url: P.get('url'), title: P.get('title') || P.get('url')} : (await chrome.tabs.query({active: true, currentWindow: true}))[0];
+  const ok = tab && /^(https?|file|ftp):/.test(tab.url || '');
+  if (!ok) { __qaBox.classList.add('na'); $('.p-state').textContent = T('pop.na'); return; }
+
+  const st = await chrome.storage.local.get(['seen', 'favs', 'fresh', 'colOrder']);
+  let seen = new Set(st.seen || []), favs = st.favs || [], fresh = st.fresh || [];
+  const put = o => chrome.storage.local.set(o);
+
+  // уже є така закладка?
+  let [bm] = await chrome.bookmarks.search({url: tab.url});
+  let created = false;
+  if (!bm) {
+    const tree = await chrome.bookmarks.getTree(), roots = tree[0].children;
+    const other = roots.find(r => r.id === '2') || roots[roots.length - 1];
+    bm = await chrome.bookmarks.create({parentId: other.id, title: tab.title || tab.url, url: tab.url});
+    created = true;
+  }
+
+  // групи — ті самі папки, що стовпчики на дошці, у тому ж порядку
+  const tree = await chrome.bookmarks.getTree(), folders = [];
+  const walk = (n, path) => { for (const c of n.children || []) if (!c.url) {
+    if (n.id !== '0') folders.push({id: c.id, title: c.title || T('untitled'), path});
+    walk(c, n.id === '0' ? '' : (path ? path + ' / ' : '') + (c.title || ''));
+  } };
+  walk(tree[0], '');
+  const order = st.colOrder || [], pos = id => { const i = order.indexOf(id); return i < 0 ? 1e6 : i; };
+  folders.sort((a, b) => (ARCH.includes(a.title) - ARCH.includes(b.title)) || pos(a.id) - pos(b.id));
+
+  // огляд фіч: швидке додавання вже знайоме
+  chrome.storage.local.get('tour').then(r => { const t = r.tour || {}; (t.used ||= {}).quickadd = 1; chrome.storage.local.set({tour: t}); });
+  /* ---------- шапка й назва ---------- */
+  $('.p-state').textContent = created ? T('pop.added') : T('pop.already');
+  $('.p-ico').onerror = () => { const i = $('.p-ico'), l = document.createElement('span'); l.className = 'p-ico p-letter'; l.textContent = (new URL(tab.url).hostname.replace(/^www\./, '')[0] || '•').toUpperCase(); i.replaceWith(l); }; $('.p-ico').src = fav(tab.url);
+  const ti = $('.p-title'); ti.value = bm.title; ti.placeholder = tab.url;
+  ti.addEventListener('change', () => chrome.bookmarks.update(bm.id, {title: ti.value.trim() || tab.url}));
+  ti.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('.p-find').focus(); } });
+  try { const c = (await chrome.commands.getAll()).find(c => c.name === '_execute_action'); const k = $('.p-key'); k.textContent = c?.shortcut || T('pop.setKey'); k.title = T('pop.keyHint'); k.onclick = () => chrome.tabs.create({url: 'chrome://extensions/shortcuts'}); } catch {}
+
+  /* ---------- де лежить ---------- */
+  const isUns = () => !seen.has(bm.id);
+  const where = () => {
+    const f = folders.find(f => f.id === bm.parentId);
+    $('.p-where').textContent = T('pop.where');
+    if (!isUns() && f && __qaBox.classList.contains('done')) $('.p-state').textContent = T('pop.movedTo', {f: '«' + f.title + '»'});
+  };
+
+  /* ---------- список груп ---------- */
+  const fi = $('.p-find'), ul = $('.p-list');
+  fi.placeholder = T('pop.find');
+  let items = [], sel = 0;
+  const draw = () => {
+    const q = fi.value.trim().toLowerCase();
+    items = [{id: '__u', title: T('unsorted'), uns: true}, ...folders].filter(f => !q || (f.title + ' ' + f.path).toLowerCase().includes(q));
+    sel = Math.min(sel, Math.max(0, items.length - 1));
+    ul.innerHTML = items.map((f, i) => {
+      const cur = f.uns ? isUns() : (!isUns() && f.id === bm.parentId);
+      return `<li role="option" data-i="${i}" class="${i === sel ? 'sel' : ''} ${cur ? 'cur' : ''} ${f.uns ? 'uns' : ''}">
+        <span class="p-n">${esc(f.title)}${f.path ? `<small>${esc(f.path)}</small>` : ''}</span>${cur ? '<span class="p-ck">✓</span>' : ''}</li>`;
+    }).join('') || `<li class="empty">${T('nothing')}</li>`;
+    fit();
+    ul.querySelector('.sel')?.scrollIntoView({block: 'nearest'});
+  };
+  // попап Chrome не вищий за 600 px: список забирає решту місця, скролиться лише він
+  const fit = () => { ul.style.maxHeight = 'none'; const rest = __qaBox.offsetHeight - ul.offsetHeight; ul.style.maxHeight = Math.max(120, 584 - rest) + 'px'; };
+  const pick = async f => {
+    if (!f) return;
+    if (f.uns) {
+      seen.delete(bm.id); fresh = fresh.filter(id => id !== bm.id);
+      await put({seen: [...seen], fresh});
+      // назад у «Інші закладки»: переїзд будить дошку, і закладка одразу з'являється в «Не розібраних»
+      const roots = (await chrome.bookmarks.getTree())[0].children, other = roots.find(r => r.id === '2') || roots[roots.length - 1];
+      if (bm.parentId !== other.id) { await chrome.bookmarks.move(bm.id, {parentId: other.id}); bm.parentId = other.id; }
+    } else {
+      seen.add(bm.id); if (!fresh.includes(bm.id)) fresh.push(bm.id);
+      await put({seen: [...seen], fresh});                       // спершу позначка, потім переїзд — дошка перемалюється вже правильно
+      await chrome.bookmarks.move(bm.id, {parentId: f.id, index: 0});
+      bm.parentId = f.id;
+    }
+    __qaBox.classList.add('done'); where(); draw();
+    setTimeout(() => __qaClose(), 650);
+  };
+  ul.addEventListener('mousemove', e => { const li = e.target.closest('li[data-i]'); if (li && +li.dataset.i !== sel) { sel = +li.dataset.i; ul.querySelectorAll('li').forEach(x => x.classList.toggle('sel', x === li)); } });
+  ul.addEventListener('click', e => { const li = e.target.closest('li[data-i]'); if (li) pick(items[+li.dataset.i]); });
+  fi.addEventListener('input', () => { sel = 0; draw(); });
+  document.addEventListener('keydown', e => {
+    if (e.target === ti) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); sel = Math.min(items.length - 1, sel + 1); draw(); }
+    if (e.key === 'ArrowUp') { e.preventDefault(); sel = Math.max(0, sel - 1); draw(); }
+    if (e.key === 'Enter') { e.preventDefault(); pick(items[sel]); }
+  });
+
+  /* ---------- улюблені й скасування ---------- */
+  const ub = $('.p-undo');
+  ub.textContent = created ? T('pop.undo') : T('pop.remove');
+  ub.onclick = async () => {
+    await chrome.bookmarks.remove(bm.id);
+    await put({favs: favs.filter(id => id !== bm.id), fresh: fresh.filter(id => id !== bm.id)});
+    __qaClose();
+  };
+
+  where(); draw();
+  fi.focus();
+})();
+};</script><script>
 // ізольоване сховище: демо не чіпає нічого у браузері відвідувача
 {const P=new URLSearchParams(location.search||window.name),m={lang:"en",theme:P.get("t")||"light"};Object.defineProperty(window,"localStorage",{value:new Proxy(m,{get:(o,k)=>k==="getItem"?x=>o[x]??null:k==="setItem"?(x,v)=>{o[x]=v}:o[k]})})}
 // демо не повинне забирати фокус чи прокручувати сторінку, на якій стоїть
@@ -636,7 +792,7 @@ window.chrome={bookmarks,storage:{local:area(),sync:area(),onChanged:ev()},
  window.chrome.storage.local.set({favs:ids,helpHidden:true,packPurged:true,qOn:["tour","surprise","langs","theme","board","sticky"].includes(SC),qMode:SC==="library"?"mine":"surprise",qPicks:{surprise:{day:Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),id:"b01"}},quotes:SC==="library"?[{id:"q1",text:"Make it simple, then make it kind",author:"Mom"},{id:"q2",text:"Done is a beautiful word",author:"A note on my desk"}]:[]});
  if(window.__SIM_INIT) window.chrome.storage.local.set(window.__SIM_INIT);}   // симуляція варіанту А: цитату вимкнено
 // фавіконки: кольорова літера (без мережі)
-const SVC=[[/\/\/web-/,"#a3a29e","◍"],[/spreadsheets/,"#0f9d58","▦"],[/document/,"#4285f4","≡"],[/mail\.google/,"#ea4335","M"],[/calendar\.google/,"#1a73e8","31"],[/drive\.google/,"#fbbc04","▲"],[/notion/,"#000","N"],[/figma/,"#f24e1e","F"],[/youtube/,"#ff0000","▶"],[/linkedin/,"#0a66c2","in"],[/league\.design/,"#111","▲"],[/uakino/,"#f5a623","UA"],[/pipedrive/,"#111","P"],[/airtable/,"#18bfff","A"],[/facebook/,"#0866ff","∞"],[/wikipedia/,"#555","W"],[/tradingview/,"#131722","TV"],[/posthog/,"#f54e00","P"],[/cursor/,"#000","C"],[/zenedu/,"#000","Z"],[/finmap/,"#1fb6a6","F"],[/chrome\.google/,"#34a853","C"]];
+const SVC=[[/\/\/web-/,"#a3a29e","◍"],[/spreadsheets/,"#0f9d58","▦"],[/document/,"#4285f4","≡"],[/mail\.google/,"#ea4335","M"],[/calendar\.google/,"#1a73e8","31"],[/drive\.google/,"#fbbc04","▲"],[/notion/,"#000","N"],[/figma/,"#f24e1e","F"],[/youtube/,"#ff0000","▶"],[/linkedin/,"#0a66c2","in"],[/facebook/,"#0866ff","∞"],[/wikipedia/,"#555","W"],[/chrome\.google/,"#34a853","C"]];
 const C=["#e03e3e","#d9730d","#dfab01","#0f7b6c","#0b6e99","#6940a5","#ad1a72","#64473a"];
 // Справжні фавіконки через сервіс Google (у браузері); якщо недоступні — запасна плашка-літера
 window.FAVICON_FALLBACK=u=>FAV_LOCAL(u);
@@ -1986,6 +2142,18 @@ const hit=(k,o={})=>q.dispatchEvent(new KeyboardEvent('keydown',{key:k,bubbles:t
 const rclick=async e=>{await go(mid(e,.5,.4));await sleep(150);await press(()=>e.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:P[0]+4,clientY:P[1]+4})))};
 const undo=()=>click(document.querySelector('#toast button'));
 const S={
+ async quickadd(){cam(600,375,1200,0,600,760);P=[760,430];put();
+  if(!document.getElementById('qaCss')){const c=document.createElement('style');c.id='qaCss';c.textContent=`#qaPage{position:fixed;inset:0;z-index:40;background:#fff;color:#37352f;font:14px system-ui;transition:opacity .45s}#qaPage .bar{display:flex;align-items:center;gap:10px;height:44px;padding:0 14px;background:#f1f1ef;border-bottom:1px solid #e3e2de}#qaPage .dots{display:flex;gap:6px}#qaPage .dots i{width:11px;height:11px;border-radius:50%;background:#d6d5d1}#qaPage .url{flex:1;height:28px;border-radius:14px;background:#fff;display:flex;align-items:center;padding:0 14px;color:#787774}#qaPage .ext{width:28px;height:28px;border-radius:6px;display:grid;place-items:center;color:#e16259;font-size:15px}#qaPage .ext.on{background:#e7e6e3}#qaPage .site{max-width:760px;margin:60px auto;padding:0 40px}#qaPage h1{font-size:40px;margin:0 0 18px}#qaPage .l{height:12px;border-radius:6px;background:#ecebe8;margin:12px 0}#qaPop{position:fixed!important;top:48px;right:12px;width:320px!important;border-radius:10px;z-index:41;box-shadow:0 12px 40px rgba(0,0,0,.22),0 0 0 1px rgba(0,0,0,.08);transition:opacity .2s;text-align:left}.link.fresh{background:color-mix(in srgb,var(--accent) 10%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 35%,transparent);position:relative}.link.fresh::after{content:"";position:absolute;right:8px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--accent)}`;document.head.append(c)}
+  const pg=document.createElement('div');pg.id='qaPage';pg.innerHTML='<div class="bar"><span class="dots"><i></i><i></i><i></i></span><span class="url">northwind.demo/brand/voice</span><span class="ext">♥</span></div><div class="site"><h1>Brand voice guide</h1><div class="l" style="width:92%"></div><div class="l" style="width:84%"></div><div class="l" style="width:88%"></div><div class="l" style="width:60%"></div><br><div class="l" style="width:90%"></div><div class="l" style="width:76%"></div></div>';document.body.append(pg);
+  if(!chrome.bookmarks.search)chrome.bookmarks.search=async q=>{const o=[],w=n=>(n.children||[]).forEach(c=>{if(c.url&&c.url===q.url)o.push(c);w(c)});w((await chrome.bookmarks.getTree())[0]);return o};chrome.tabs={query:async()=>[{url:'https://northwind.demo/brand/voice',title:'Northwind — Brand voice guide'}]};chrome.commands={getAll:async()=>[{name:'_execute_action',shortcut:'⌘⇧S'}]};
+  await sleep(1100);key('⌘','⇧','S');pg.querySelector('.ext').classList.add('on');await sleep(450);
+  const f=document.createElement('div');f.id='qaPop';f.innerHTML=__QA_HTML;window.__qaBox=f;window.__qaClose=()=>{f.style.opacity=0;setTimeout(()=>f.remove(),220)};document.body.append(f);__QA_RUN();await sleep(250);const D=f;
+  cam(1020,250,560,900,1020,520);key();await sleep(1500);
+  const fi=D.querySelector('.p-find');for(const ch of 'des'){key(ch.toUpperCase());fi.value+=ch;fi.dispatchEvent(new Event('input',{bubbles:true}));await sleep(170)}key();await sleep(500);
+  const li=[...D.querySelectorAll('.p-list li[data-i]')].find(x=>x.textContent.includes('Design'));
+  await go(mid(li,.35,.5));await sleep(150);await press(()=>li.click());await sleep(1100);
+  pg.style.opacity=0;await sleep(500);pg.remove();
+  const a=link('Brand voice guide');if(a){a.classList.add('fresh');const[x,y]=mid(a);cam(x+40,y+60,620,1100,x,460)}await sleep(3000)},
  async search(){cur.style.opacity=0;cam(300,300,900,0);await sleep(1100);
   cam(250,150,600,1100,215,440);await sleep(500);await type('brand',230);await sleep(300);key();cam(330,200,720,1100,220,460);await sleep(1000);
   const step=async(k,n,x,px)=>{key(n);hit(k);if(x)cam(x,200,720,800,px,460);await sleep(850)};
@@ -1995,20 +2163,20 @@ const S={
  async groupdel(){const c=colOf('Spring');cam(560,320,900,0,520,640);P=[760,560];put();await sleep(900);c.classList.add('demo-hover');await click(c.querySelector('.col-del'));cam(600,375,640,1100,600,440);await sleep(4100);await click(document.querySelector('#dialog .ok'));cam(600,430,1080,1100,570,680);await sleep(1900);await undo();await sleep(2100)},
  async library(){chrome.storage.local.set({qMode:'mine'});openQuotes();cam(600,375,860,0,700,520);P=[820,520];put();await sleep(1000);const t=document.querySelector('#qtext');cam(690,260,640,1100,700,500);await go(mid(t,.6,.5));await press();key('⌘','V');t.value='Slow is smooth — Grandpa\nStay curious — My first boss\nGood work is quiet — Anna';t.rows=3;await sleep(1300);key();await click(document.querySelector('.q-submit'));t.rows=2;cam(640,400,760,1100,700,500);await sleep(1300);const x=document.querySelectorAll('.q-item')[1]?.querySelector('.q-t');if(x){await click(x);await sleep(400);const full=x.textContent;for(const ch of ', every time'){x.textContent+=ch;await sleep(70)}key('Enter');await sleep(250);x.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}))}await sleep(1500);key()},
  async wrap(){cam(600,400,1150,0,690,690);cur.style.opacity=0;P=[760,520];put();const e=document.scrollingElement,m=Math.min(260,e.scrollHeight-e.clientHeight);await sleep(900);await tween(900,k=>e.scrollTop=m*k);await sleep(350);await tween(700,k=>e.scrollTop=m*(1-k));await sleep(300);
-  cur.style.opacity=1;openSettings();sTab('board');await sleep(100);const w=document.querySelector('#wrapOn');cam(600,330,760,900,692,500);await sleep(500);await go(mid(w.parentElement));await press(()=>{w.checked=true});await sleep(650);
+  cur.style.opacity=1;openSettings();sTab('board');await sleep(100);const w=document.querySelector('#wrapOn');{const r=w.closest('.s-row'),z=mid(r),W=Math.max(480,r.getBoundingClientRect().width+90);cam(z[0],z[1],W,900,z[0],z[1])}await sleep(500);await go(mid(w.parentElement));await press(()=>{w.checked=true});await sleep(650);
   // у кадрі перемикач і розкладання показані по черзі, щоб вікно налаштувань не закривало рух колонки
   closeSettings();cur.style.opacity=0;cam(600,400,1150,900,690,690);await sleep(1250);w.dispatchEvent(new Event('change',{bubbles:true}));document.getAnimations().forEach(a=>{if(a instanceof CSSAnimation||a instanceof CSSTransition)return;const w=a.effect.getKeyframes()[0].width;a.effect.updateTiming(w?{duration:1900,easing:'cubic-bezier(.65,0,.25,1)'}:{duration:1300,delay:100})});await sleep(4800)},
  async surprise(){const b=()=>document.querySelector('.q-next');cam(480,260,940,0,355,710);P=[700,420];put();await sleep(1200);for(let i=0;i<4;i++){await go(mid(b()),i?200:700);await press(()=>b().click());await sleep(1700)}},
  async langs(){cam(600,300,1080,0,300,600);P=[900,600];put();await sleep(900);const set=l=>{window.LANG=l;applyI18n();renderQuote();document.querySelector('#qhint').innerHTML='';render()};openSettings();cam(600,360,760,1100,692,500);for(const l of['uk','es','de','ja','fr','en']){await sleep(1150);set(l);const s=document.querySelector('#langSel');s.value=l}await sleep(1000);closeSettings();cam(600,300,1080,1100,300,600);await sleep(1300)},
- async theme(){cam(600,360,1150,0,310,620);P=[900,600];put();R.classList.add('th');await sleep(700);openSettings();cam(600,360,860,1100,692,510);const b=v=>document.querySelector(`#settings [data-v="${v}"]`),first=R.dataset.theme==='dark'?['light','dark']:['dark','light'];await sleep(600);await click(b(first[0]));await sleep(500);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1900);openSettings();cam(600,360,860,1100,692,510);await click(b(first[1]));await sleep(400);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1400)},
+ async theme(){cam(600,360,1150,0,310,620);P=[900,600];put();R.classList.add('th');await sleep(700);openSettings();const ZT=()=>{const z=mid(document.querySelector('#settings .seg[data-set="theme"]'));cam(z[0],z[1]+20,460,1100,z[0],z[1]+20)};ZT();const b=v=>document.querySelector(`#settings [data-v="${v}"]`),first=R.dataset.theme==='dark'?['light','dark']:['dark','light'];await sleep(600);await click(b(first[0]));await sleep(500);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1900);openSettings();ZT();await click(b(first[1]));await sleep(400);closeSettings();cam(600,360,1150,1100,310,620);await sleep(1400)},
  async drag(){cam(560,330,1060,0,700,680);P=[500,560];put();await sleep(900);cam(620,330,1000,1100,700,680);const c=()=>colOf('Clients');await drag(link('Type specimens'),[()=>({at:mid(link('Contracts'),.35,.15),ms:1500,wait:500})]);await sleep(1800)},
- async dock(){cam(560,420,1060,0,370,700);P=[700,480];put();await sleep(800);await drag(link('Standup notes'),[()=>({at:[480,560],ms:800,wait:350}),()=>({at:mid(document.querySelector('[data-act=archive]')),ms:800,wait:450})]);cam(600,470,900,1100,600,520);await sleep(1500);await undo();cam(560,420,1060,1100,370,700);await sleep(1600)},
+ async dock(){cam(560,420,1060,0,370,700);P=[700,480];put();await sleep(800);await drag(link('Standup notes'),[()=>({at:[480,560],ms:800,wait:350}),()=>({at:mid(document.querySelector('[data-act=archive]')),ms:800,wait:450})]);cam(600,560,640,1100,600,560);await sleep(1500);await undo();cam(560,420,1060,1100,370,700);await sleep(1600)},
  async favs(){cam(480,290,920,0,340,680);P=[600,520];put();await sleep(800);await drag(link('Color palettes'),[()=>({at:mid(document.querySelectorAll('.fav')[1],.15,.5),ms:1500,wait:500})]);await sleep(1500);
   const f=[...document.querySelectorAll('.fav')].find(x=>x.textContent.includes('Color'));await rclick(f);cam(400,230,660,900,230,460);await sleep(900);await click(document.querySelector('.menu [data-a=fav],#menu [data-a=fav]'),.4);await sleep(1000);cam(480,290,920,900,340,680);await sleep(1600)},
  async unsorted(){cam(560,330,1060,0,330,660);P=[700,560];put();await sleep(600);const add=(p,t,u)=>chrome.bookmarks.create({parentId:p,title:t,url:u}),today=colOf('Today').dataset.id;
-  await add('1','A lovely pricing page','https://star.demo/900');await sleep(330);await add(today,'Notes from the call','https://doc.demo/901');await sleep(330);await add('1','Black Friday sale','https://money.demo/902');await sleep(1500);
+  await add('1','A lovely pricing page','https://star.demo/900');await sleep(250);{const u=mid(document.querySelector('.col.unsorted'));cam(u[0],u[1]+40,520,900,u[0],u[1]+40)}await sleep(700);await add(today,'Notes from the call','https://doc.demo/901');await sleep(450);await add('1','Black Friday sale','https://money.demo/902');await sleep(1700);
   cam(560,330,1060,2400,620,800);await drag(link('lovely'),[()=>({at:mid(link('Icon library'),.35,.15),ms:1500,wait:450})]);cam(560,330,1060,900,330,660);await sleep(900);
-  await rclick(link('Notes from'));await sleep(700);await click(document.querySelector('.menu [data-a=seen],#menu [data-a=seen]'),.4);await sleep(1200);
+  {const n=mid(link('Notes from'));cam(n[0]+90,n[1]+80,560,800,n[0]+90,n[1]+80)}await sleep(500);await rclick(link('Notes from'));await sleep(900);await click(document.querySelector('.menu [data-a=seen],#menu [data-a=seen]'),.4);await sleep(900);cam(560,330,1060,900,330,660);await sleep(700);
   cam(560,420,1060,900,370,700);await drag(link('Black Friday'),[()=>({at:[420,520],ms:700,wait:250}),()=>({at:mid(document.querySelector('[data-act=archive]')),ms:800,wait:400})]);await sleep(600);cam(560,330,1060,900,330,660);await sleep(1900)},
  async newgroup(){cam(600,330,1150,0,820,760);P=[760,480];put();await sleep(900);const b=document.querySelector('#addGroup');cam(700,260,860,900,900,560);await click(b);await sleep(450);
   const c=[...document.querySelectorAll('.col[data-id]')].find(x=>x.querySelector('.col-title').textContent==='New group'),t=c.querySelector('.col-title');document.body.classList.add('naming');t.contentEditable='true';const x=mid(t)[0];cam(x,230,640,800,x,460);await sleep(900);t.textContent='';for(const ch of 'Side project'){t.textContent+=ch;await sleep(95)}await sleep(350);key('Enter');await sleep(250);t.dispatchEvent(new FocusEvent('blur'));document.body.classList.remove('naming');await sleep(500);key();
